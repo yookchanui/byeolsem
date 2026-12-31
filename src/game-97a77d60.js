@@ -17,6 +17,8 @@ let S0;
     shroom: { n: '루트 버섯', hp: 86, at: 9, xp: 26, gold: 10, t: 84 },
     crab: { n: '괄호 게', hp: 104, at: 11, xp: 32, gold: 12, t: 80 },
     giant: { n: '거대 루트 버섯', hp: 1600, at: 40, xp: 80, gold: 40, t: 150 },
+    giantS: { n: '거대 빼기 슬라임', hp: 140, at: 11, xp: 60, gold: 0, t: 92 },
+    giantC: { n: '거대 괄호 게', hp: 150, at: 13, xp: 70, gold: 0, t: 134 },
     boss: { n: '모순', hp: 230, at: 13, xp: 80, gold: 60, t: 128 },
   };
   /* 전투 규칙. 숫자를 바꾸면 난이도가 크게 달라집니다 */
@@ -28,6 +30,53 @@ let S0;
     heavy: 1.8, // 세 번째 차례마다 오는 센 공격
     rest: 0.2, // 이야기 전투에서 이긴 뒤 회복
   };
+  /* ---------- 별빛 수련: 루미와 함께 한 단계씩 올라감. 단계의 내용은 번호로 정해져 다시 해도 같음 ---------- */
+  // 몬스터의 성질. mul = 꿰뚫기, 감싸기, 되돌리기가 통하는 정도
+  const TRAIT = [
+    null,
+    { n: '껍질', d: '꿰뚫기가 절반만 통하고, 감싸기에 약해요', mul: [0.5, 1.4, 1] },
+    { n: '안개', d: '감싸기가 절반만 통하고, 되돌리기에 약해요', mul: [1, 0.5, 1.4] },
+    { n: '뿌리', d: '차례마다 체력을 조금 회복해요', mul: [1.15, 1, 1], heal: 0.07 },
+    { n: '성난', d: '센 공격을 두 차례마다 해요', mul: [1, 1.15, 1], quick: 1 },
+  ];
+  const TWIST = {
+    norep: '같은 주문을 두 번 이어서 쓸 수 없어요',
+    quick: '20초 안에 답해야 해요',
+    clean: '한 문제라도 틀리면 끝나요',
+  };
+  const MILE = { 5: 50, 10: 100, 15: 150, 20: 250, 25: 200, 30: 500 }; // 처음 돌파할 때 더 받는 금화
+  const GIFT = {
+    10: '최대 체력 +10, 루미의 이야기',
+    15: '루미의 회복이 더 강해짐',
+    20: "칭호 '별빛 수련생', 루미의 이야기",
+    30: "칭호 '루미의 단짝', 루미의 이야기",
+  };
+  function stageOf(n) {
+    const big = n % 5 === 0,
+      cnt = big ? 1 : n < 3 ? n : [1, 2, 1, 3, 2][(n * 3) % 5],
+      ks = big
+        ? [n % 10 === 0 ? 'boss' : ['giantC', 'giantS'][((n - 5) / 10) % 2]]
+        : Array.from({ length: cnt }, (_, i) => ['slime', 'shroom', 'crab'][(n + i * 2 + ((n / 4) | 0)) % 3]),
+      tr = n < 3 ? null : TRAIT[(n + ((n / 5) | 0)) % 5],
+      hpx = (0.8 + 0.09 * n) * RULE.crowd[cnt - 1],
+      atx = (0.9 + 0.07 * n) * RULE.crowd[cnt - 1];
+    return {
+      n,
+      ks,
+      tr,
+      rule: n % 3 ? null : ['norep', 'quick', 'clean'][(n / 3 - 1) % 3],
+      ms: ks.map((k) => {
+        const m = k === 'boss' ? { n: '모순의 잔상', hp: 150, at: 12, xp: 70 } : MOB[k];
+        return {
+          n: (tr ? tr.n + ' ' : '') + m.n,
+          hp: Math.round(m.hp * hpx),
+          at: m.at * atx,
+          xp: Math.round(m.xp * (1 + n * 0.05)),
+        };
+      }),
+      gold: 5 + Math.min(10, (n / 3) | 0) + (MILE[n] || (n > 30 && big ? 150 : 0)),
+    };
+  }
   const SPOT = [
     [[0, 0]],
     [
@@ -138,6 +187,8 @@ let S0;
     pts: ['comma'],
     em: [0, 0, 0, 0, 0],
     clr: 0,
+    tr: 0, // 별빛 수련에서 깬 단계
+    weak: {}, // 단원마다 틀린 만큼 쌓이고, 수련에서 맞히면 줄어듦
     sq: 0, // 함께 퀘스트 '스승의 산책': 1 함께 다니는 중, 2 거대 버섯을 이기고 돌아가는 중, 3 끝
     tip: 0,
     mv: 6,
@@ -147,7 +198,8 @@ let S0;
   let mode = 'title',
     busy = false,
     B = null;
-  const maxHp = () => 60 + S0.rank * 10;
+  const maxHp = () => 60 + S0.rank * 10 + (S0.tr >= 10 ? 10 : 0);
+  const honor = () => (S0.tr >= 30 ? '루미의 단짝' : S0.tr >= 20 ? '별빛 수련생' : '');
   const save = () => {
     if (mode !== 'play') return;
     try {
@@ -156,6 +208,7 @@ let S0;
   };
   const load = (d) => {
     S0 = { ...fresh(), ...d, v: 3 };
+    if (!d.weak) for (const w of S0.wrong) S0.weak[w.t] = (S0.weak[w.t] || 0) + 1;
     if (S0.snd === 0) S0.mv = S0.sv = 0; // 예전 저장의 '소리 끄기'
     delete S0.snd;
     if (d.v !== 3) {
@@ -754,8 +807,8 @@ let S0;
             at(
               P.x + B.gap + f.dx + f.kick,
               P.y + f.dy,
-              B.foes.length > 1 ? 0.74 : 1,
-              B.foes.length > 1 ? 0.74 : 1,
+              B.foes.length > 1 ? 0.74 : /^giant/.test(f.k) ? 0.85 : 1,
+              B.foes.length > 1 ? 0.74 : /^giant/.test(f.k) ? 0.85 : 1,
               () => {
                 HSH(f.k === 'boss' ? 34 : 26);
                 if (f.flash > 0 && Math.sin(now * 50) > 0) g.globalAlpha = 0.5;
@@ -953,7 +1006,7 @@ let S0;
     if (capT > 0) {
       capT -= dt;
       g.globalAlpha = Math.min(1, capT, (2.4 - capT) * 3);
-      tx(capS, W / 2, H * 0.27, 24, '#f5dfa6');
+      tx(capS, W / 2, H * 0.27, Math.min(24, (W * 0.94) / capS.length), '#f5dfa6');
       st('#c9a55a', 1, `M${W / 2 - 70} ${H * 0.27 + 22}h140`);
       g.globalAlpha = 1;
     }
@@ -1072,7 +1125,7 @@ let S0;
     };
     ally.cast = 1.1;
     if (B.ally === 'lumi') {
-      const h = Math.round(maxHp() * 0.12);
+      const h = Math.round(maxHp() * (S0.tr >= 15 ? 0.18 : 0.12));
       S0.hp = Math.min(maxHp(), S0.hp + h);
       say1('루미의 빛의 손');
       burst(P.x, up(30), ['#fff0a8', '#e6c8f0', '#fff'], 18);
@@ -1429,7 +1482,7 @@ let S0;
     '옛 서고에서 등호 조각 찾기',
     '시계탑 꼭대기로 올라가기',
     '모순에게서 남은 조각 되찾기',
-    '1화 끝! 루미와 연습하기',
+    '1화 끝! 루미와 별빛 수련하기',
   ];
   function hud() {
     $('who').textContent = S0.name;
@@ -1665,9 +1718,15 @@ let S0;
               : '한 줄을 찾았구나! 이제 중앙 계단 위 붉은 문, 시계탑이야.',
           ]);
         else {
-          await say(['루미', '같이 연습할래? 문제는 매번 새로 나와!', 'smile']);
+          await say([
+            '루미',
+            S0.tr
+              ? `다음은 ${S0.tr + 1}단계야. 준비됐어?`
+              : '같이 별빛 수련 할래? 한 단계씩 올라가는 거야. 져도 잃는 건 없으니까 걱정 마!',
+            'smile',
+          ]);
           busy = false;
-          return fight({ id: 'spar', gold: 4, mob: pick(['slime', 'shroom', 'crab']) });
+          return train();
         }
         break;
       case 'shop':
@@ -1775,10 +1834,10 @@ let S0;
         o,
         gap,
         foes: ks.map((k, i) => {
-          const m = o.m || MOB[k],
-            hp = Math.round((m.hp + (o.id === 'spar' ? S0.rank * 8 : o.again ? S0.rank * 5 : 0)) * cut),
+          const m = o.ms?.[i] || o.m || MOB[k],
+            hp = Math.round(o.ms ? m.hp : (m.hp + (o.again ? S0.rank * 5 : 0)) * cut),
             [dx, dy] = SPOT[ks.length - 1][i];
-          return { k, m, hp, max: hp, at: m.at * cut, dx, dy, kick: 0, flash: 0 };
+          return { k, m, hp, max: hp, at: o.ms ? m.at : m.at * cut, tr: o.tr?.tr, dx, dy, kick: 0, flash: 0 };
         }),
         ally: o.id === 'spar' ? 'lumi' : walking() && o.fog ? 'orr' : null,
         took: 0,
@@ -1827,6 +1886,10 @@ let S0;
       );
       busy = true;
     }
+    if (o.tr?.rule) {
+      caption(TWIST[o.tr.rule]);
+      await wait(1300);
+    }
     if (ks.length > 1 && !S0.tip2) {
       S0.tip2 = 1;
       await say(
@@ -1868,7 +1931,7 @@ let S0;
     show(1);
     const ts = TOPICS[S0.lv];
     const who = alive();
-    f.innerHTML = `${B.ally === 'orr' ? `<p class="aid">매쓰로드의 증명 ${'◆'.repeat(Math.min(3, B.run))}${'◇'.repeat(Math.max(0, 3 - B.run))} 세 번 연속 맞히면 Q.E.D.</p>` : ''}${who.length > 1 ? `<div class="row" id="aim">${who.map((x, i) => `<button class="btn" data-aim="${i}" aria-pressed="${x === B.now}">${x.m.n}</button>`).join('')}</div>` : ''}<h3>${B.mad ? '모순이 방금 쓴 주문을 막고 있어요' : '어떤 주문을 쓸까요?'}</h3>${
+    f.innerHTML = `${B.ally === 'orr' ? `<p class="aid">매쓰로드의 증명 ${'◆'.repeat(Math.min(3, B.run))}${'◇'.repeat(Math.max(0, 3 - B.run))} 세 번 연속 맞히면 Q.E.D.</p>` : ''}${who.length > 1 ? `<div class="row" id="aim">${who.map((x, i) => `<button class="btn" data-aim="${i}" aria-pressed="${x === B.now}">${x.m.n}</button>`).join('')}</div>` : ''}${B.o.tr?.tr ? `<p class="aid">${B.o.tr.tr.n}: ${B.o.tr.tr.d}</p>` : ''}${B.o.tr?.rule ? `<p class="aid">규칙: ${TWIST[B.o.tr.rule]}</p>` : ''}<h3>${B.mad ? '모순이 방금 쓴 주문을 막고 있어요' : '어떤 주문을 쓸까요?'}</h3>${
       heavy()
         ? '<p class="warn">상대가 힘을 모으고 있어요! 이번 공격은 아주 세요.</p>'
         : S0.books > 2 && B.hist.length === 2
@@ -1878,7 +1941,7 @@ let S0;
       .slice(0, S0.books)
       .map(
         (t, i) =>
-          `<button class="btn" data-i="${i}" ${B.mad && S0.books > 1 && i === B.lastSp ? 'disabled' : ''}><canvas width="80" height="80"></canvas>${t.n} ${ROLE[i].n}<small>${again(i) ? '연달아 써서 약해졌어요' : ROLE[i].d}</small><i>${Math.round(power(i) * RULE.again[again(i)])}</i></button>`,
+          `<button class="btn" data-i="${i}" ${(B.mad || B.o.tr?.rule === 'norep') && S0.books > 1 && i === B.lastSp ? 'disabled' : ''}><canvas width="80" height="80"></canvas>${t.n} ${ROLE[i].n}<small>${again(i) ? '연달아 써서 약해졌어요' : ROLE[i].d}</small><i>${Math.round(power(i) * RULE.again[again(i)] * (B.now.tr?.mul[i] ?? 1))}</i></button>`,
       )
       .join('')}</div>`;
     f.scrollTop = 0;
@@ -1893,7 +1956,10 @@ let S0;
   }
   // 이 주문을 지금 또 쓰면 몇 번째 되풀이인지
   const again = (i) => (S0.books > 1 && i === B.lastSp ? Math.min(2, B.rep + 1) : 0);
-  const heavy = () => B.turn % 3 === 2;
+  const heavy = () => {
+    const n = alive().some((f) => f.tr?.quick) ? 2 : 3;
+    return B.turn % n === n - 1;
+  };
   const power = (i) => ROLE[i].p + S0.rank * 2 + WEAPON[S0.wp].p;
   // 전투에서 누르는 펫 도움
   const helper = () => {
@@ -1912,8 +1978,17 @@ let S0;
     return q.ex.replace(new RegExp(`(^|[^\\d.])${e}(?![\\d.])`, 'g'), '$1□');
   };
   function ask(i) {
-    const t = TOPICS[S0.lv][i];
-    let q;
+    let t = TOPICS[S0.lv][i],
+      q;
+    // 수련에서는 자주 틀린 단원의 문제가 더 많이 나옴
+    if (B.o.tr && Math.random() < 0.6) {
+      const l = TOPICS[S0.lv]
+        .slice(0, S0.books)
+        .flatMap((x) => Array(Math.min(9, S0.weak[x.n] || 0)).fill(x));
+      if (l.length) t = pick(l);
+    }
+    const drill = t !== TOPICS[S0.lv][i];
+    B.tp = t.n;
     do q = t.g();
     while (q.o.length < 4 || q.q === B.prev);
     B.prev = q.q;
@@ -1921,14 +1996,23 @@ let S0;
     B.lastSp = i;
     const f = $('fight'),
       t0 = performance.now(),
-      lim = S0.pt === 'pi' && S0.q >= 2 ? 45000 : 30000;
-    f.innerHTML = `<div id="glow" title="빛이 남아 있을 때 맞히면 1.25배"><i></i></div><p id="q">${T(q.q)}</p><div id="opts">${q.o.map((o, k) => `<button class="btn" data-k="${k}">${optHTML(o)}</button>`).join('')}</div>${helper()}<div id="fb"></div>`;
+      rush = B.o.tr?.rule === 'quick',
+      lim = (rush ? 20000 : 30000) * (S0.pt === 'pi' && S0.q >= 2 ? 1.5 : 1);
+    f.innerHTML = `<div id="glow" title="빛이 남아 있을 때 맞히면 1.25배"><i></i></div>${drill ? `<p class="aid">약한 단원 연습: ${t.n}</p>` : ''}<p id="q">${T(q.q)}</p><div id="opts">${q.o.map((o, k) => `<button class="btn" data-k="${k}">${optHTML(o)}</button>`).join('')}</div>${helper()}<div id="fb"></div>`;
     f.scrollTop = 0;
     const bar = f.querySelector('#glow i'),
       iv = setInterval(() => {
         const r = 1 - (performance.now() - t0) / lim;
         bar.style.width = Math.max(0, r * 100) + '%';
-        if (r <= 0) clearInterval(iv);
+        if (r > 0) return;
+        clearInterval(iv);
+        if (!rush || !B || !bs[0]?.isConnected) return;
+        bs.forEach((x) => {
+          x.disabled = true;
+          if (q.o[x.dataset.k] === q.a) x.classList.add('ok');
+        });
+        $('pet')?.remove();
+        wrong(i, q, '시간 초과');
       }, 100);
     const bs = [...f.querySelectorAll('[data-k]')];
     if ($('pet'))
@@ -1981,7 +2065,9 @@ let S0;
     B.run++;
     S0.best = Math.max(S0.best, S0.run);
     sfx.ok();
-    const r = ROLE[i];
+    if (B.o.tr && S0.weak[B.tp]) S0.weak[B.tp]--;
+    const r = ROLE[i],
+      eff = (f, n) => Math.round(n * (f.tr?.mul[i] ?? 1));
     P.cast = 0.9;
     await wait(420);
     show(0);
@@ -2028,10 +2114,11 @@ let S0;
     if (link)
       for (const f of alive())
         if (f !== B.now) {
-          const e = Math.round(d * 0.6);
+          const e = eff(f, d * 0.6);
           hurt(f, e);
           float(e, P.x + B.gap + f.dx, P.y + f.dy - 60, '#fff0a8', 15);
         }
+    d = eff(B.now, d);
     hurt(B.now, d);
     shake = 9;
     sfx.hit();
@@ -2098,14 +2185,16 @@ let S0;
     B.run = 0;
     B.hist = [];
     sfx.no();
-    S0.wrong = [{ t: TOPICS[S0.lv][i].n, q: q.q, a: q.a, m: mine, ex: q.ex }, ...S0.wrong].slice(0, 30);
+    S0.weak[B.tp] = (S0.weak[B.tp] || 0) + 1;
+    S0.wrong = [{ t: B.tp, q: q.q, a: q.a, m: mine, ex: q.ex }, ...S0.wrong].slice(0, 30);
     save();
     $('fb').innerHTML =
-      `<p><b>주문이 흩어졌어요</b><br>${T(q.ex)}</p><button class="btn go">확인했어요</button>`;
+      `<p><b>${mine === '시간 초과' ? '시간이 다 됐어요' : '주문이 흩어졌어요'}</b><br>${T(q.ex)}</p><button class="btn go">확인했어요</button>`;
     const f = $('fight');
     f.scrollTop = f.scrollHeight;
     $('fb').lastChild.onclick = async () => {
       show(0);
+      if (B.o.tr?.rule === 'clean') return lose();
       await hitMe(1);
       if (S0.hp <= 0) return lose();
       menuSp();
@@ -2144,6 +2233,13 @@ let S0;
     burst(P.x, up(24), ['#f09a88', '#fff6e0'], 8);
     float((big ? '센 공격! -' : '-') + d, P.x, up(72), '#ffb09a', big ? 18 : 16);
     hud();
+    for (const f of alive())
+      if (f.tr?.heal && f.hp < f.max) {
+        const h = Math.min(f.max - f.hp, Math.ceil(f.max * f.tr.heal));
+        f.hp += h;
+        float('+' + h, P.x + B.gap + f.dx, P.y + f.dy - 60, '#c9f0b0', 14);
+      }
+    foeBar();
     await wait(750);
   }
   async function endB() {
@@ -2402,6 +2498,90 @@ let S0;
     }
   }
 
+  const mobs = (s) => {
+    const c = {};
+    for (const m of s.ms) c[m.n] = (c[m.n] || 0) + 1;
+    return Object.entries(c)
+      .map(([n, k]) => (k > 1 ? `${n} ${k}마리` : n))
+      .join(', ');
+  };
+  async function train() {
+    for (let n = S0.tr + 1; ;) {
+      const s = stageOf(n),
+        first = n > S0.tr,
+        goal = (((S0.tr / 5) | 0) + 1) * 5,
+        left = goal - S0.tr,
+        pay = first ? s.gold : 2;
+      const c = await choose(
+        `<h2>별빛 수련 ${n}단계</h2>${honor() ? `<p>칭호: <b>${honor()}</b></p>` : ''}<p class="steps" aria-label="${goal}단계까지 ${left}번 남음">${'★'.repeat(5 - left)}${'☆'.repeat(left)}<small>${goal}단계 보상: 금화 ${stageOf(goal).gold}${GIFT[goal] ? `, ${GIFT[goal]}` : ''}</small></p><hr><p><b>${mobs(s)}</b>${s.tr ? `<br>${s.tr.d}` : ''}${s.rule ? `<br><span class="cost">규칙: ${TWIST[s.rule]}</span>` : ''}</p><p class="purse">${first ? '첫 돌파 보상' : '다시 하기 보상'}: 금화 ${pay}</p>`,
+        [['루미와 도전하기', 'go'], ...(S0.tr ? [['깬 단계 다시 하기', 'old']] : []), ['그만하기', 'out']],
+      );
+      if (c === 'out') return hud();
+      if (c === 'old') {
+        const o = await choose(
+          `<h2>깬 단계 다시 하기</h2><p>경험치는 그대로, 금화는 2만 받아요.</p><div class="row old">${Array.from({ length: S0.tr }, (_, i) => `<button class="btn" data-r="${S0.tr - i}">${S0.tr - i}</button>`).join('')}</div>`,
+          [['뒤로', 0]],
+        );
+        n = +o || S0.tr + 1;
+        continue;
+      }
+      S0.hp = maxHp();
+      hud();
+      const won = await new Promise((done) =>
+        fight({ id: 'spar', mob: s.ks[0], foes: s.ks, ms: s.ms, tr: s, ar: {}, done }),
+      );
+      if (!won) {
+        const a = await choose(
+          `<h2>아쉬워요</h2><p>${s.rule === 'clean' ? '한 문제도 틀리면 안 되는 단계였어요. ' : ''}잃은 것은 없어요. 틀린 문제는 오답노트에 풀이와 함께 있고, 수련에서 비슷한 문제가 다시 나와요.</p>`,
+          [
+            ['다시 도전하기', 1],
+            ['그만하기', 0],
+          ],
+        );
+        if (+a) continue;
+        return hud();
+      }
+      S0.gold += pay;
+      if (first) S0.tr = n;
+      S0.hp = maxHp();
+      hud();
+      save();
+      if (first && TALE[n]) await say(...TALE[n]);
+      const a = await choose(
+        `<h2>${n}단계 ${first ? '돌파!' : '성공'}</h2><p class="purse">금화 +${pay}</p>${first && GIFT[n] ? `<p><b>${GIFT[n]}</b></p>` : ''}`,
+        [
+          [`${S0.tr + 1}단계로`, 1],
+          ['그만하기', 0],
+        ],
+      );
+      if (!+a) return hud();
+      n = S0.tr + 1;
+    }
+  }
+  // 루미의 기억. 정체는 5화에서 밝혀지므로 여기서는 실마리만 줌
+  const TALE = {
+    10: [
+      ['루미', '있잖아, 방금 싸우다가 생각난 게 있어.', 'smile'],
+      [
+        '루미',
+        '누가 나한테 창이랑 방패 이야기를 해 주곤 했어. 잠들기 전마다. 목소리는 기억나는데 얼굴이 안 떠올라.',
+      ],
+      ['에르미', '…그 이야기, 끝이 어떻게 돼?'],
+      ['루미', '모르겠어. 늘 끝나기 전에 잠들었거든.'],
+    ],
+    20: [
+      ['루미', '학교 종소리 말이야. 지금은 세 번 울리잖아. 그런데 나는 자꾸 네 번째를 기다리게 돼.'],
+      ['에르미', '네 번 울리던 건 아주 옛날 일이야. …라고 들었어. 나도 들은 거야!'],
+      ['루미', '에르미, 너 가끔 이상해.', 'smile'],
+    ],
+    30: [
+      ['루미', '계단이 보였어. 아주 긴 계단. 누가 내 손을 꼭 잡고 있었어.'],
+      ['루미', '그런데 그다음이 없어. 책장이 뜯긴 것처럼 거기서 뚝 끊겨.', 'sad'],
+      ['에르미', '비어 있는 거랑 없는 건 달라. 분명히 있었던 거야.'],
+      ['루미', '…응. 고마워. 너희랑 있으면 꼭 다 떠오를 것 같아.', 'smile'],
+    ],
+  };
+
   /* ---------- 상점: 금화와 휘장이 모두 있어야 삼 ---------- */
   let shelf = 'w';
   async function shop() {
@@ -2513,7 +2693,7 @@ let S0;
       ];
     while (items.length < 8) items.push([]);
     return (
-      `<h2>가방</h2><div class="row" id="tabs">${['소지품', '오답노트', '설정'].map((n, i) => `<button class="btn" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`).join('')}</div>` +
+      `<h2>가방</h2>${honor() ? `<p>칭호: <b>${honor()}</b></p>` : ''}<div class="row" id="tabs">${['소지품', '오답노트', '설정'].map((n, i) => `<button class="btn" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`).join('')}</div>` +
       [
         `<div id="slots">${items.map(([k, n]) => `<div><canvas width="120" height="120" data-ic="${k || ''}"></canvas>${n || '&nbsp;'}</div>`).join('')}</div>${
           S0.books
@@ -2836,7 +3016,7 @@ let S0;
   };
   window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
   if (location.hash === '#test')
-    window.__t = { ally, S: () => S0, P, B: () => B, route, go, fight, say, build, SC, objs }; // 자동 점검용
+    window.__t = { stageOf, ally, S: () => S0, P, B: () => B, route, go, fight, say, build, SC, objs }; // 자동 점검용
   const loadNote = () => {
     const l = imgState(),
       e = $('load');

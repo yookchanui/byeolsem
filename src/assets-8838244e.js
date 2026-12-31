@@ -152,6 +152,8 @@ const FIELD = {
   },
   orrCast: { f: '18_mathroad_cast.webp', h: 73, top: 71, foot: [490, 1205] },
   lumiCast: { f: '29_lumi_cast.webp', h: 63, top: 54, foot: [612, 1195] },
+  giantS: { f: '10_minus_slime.webp', h: 88, top: 337, foot: [660, 985] },
+  giantC: { f: '12_parenthesis_crab.webp', h: 128, top: 68, foot: [625, 1130] },
   giant: { f: '11_root_mushroom.webp', h: 142, top: 57, foot: [645, 1172] },
   comma: {
     f: '09_comma_field.webp',
