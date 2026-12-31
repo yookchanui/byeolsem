@@ -1,0 +1,2852 @@
+/* 별셈 마법학교 1화: 이동, 이야기, 전투 */
+let S0;
+{
+  const cv = $('cv'),
+    main = cv.getContext('2d'),
+    calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  g = main;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const LV = { m3: '중3', h1: '공통수학1', c2: '공통수학2', h2: '대수', k1: '미적분Ⅰ' };
+  const ROLE = [
+    { n: '꿰뚫기', d: '가장 센 공격', c: '#c9574b', p: 20 },
+    { n: '감싸기', d: '공격하고 다음 피해를 막기', c: '#4a7fae', p: 14 },
+    { n: '되돌리기', d: '공격하고 체력 회복', c: '#5b9455', p: 14 },
+  ];
+  const MOB = {
+    slime: { n: '빼기 슬라임', hp: 70, at: 8, xp: 20, gold: 8, t: 52 },
+    shroom: { n: '루트 버섯', hp: 86, at: 9, xp: 26, gold: 10, t: 84 },
+    crab: { n: '괄호 게', hp: 104, at: 11, xp: 32, gold: 12, t: 80 },
+    giant: { n: '거대 루트 버섯', hp: 1600, at: 40, xp: 80, gold: 40, t: 150 },
+    boss: { n: '모순', hp: 230, at: 13, xp: 80, gold: 60, t: 128 },
+  };
+  /* 전투 규칙. 숫자를 바꾸면 난이도가 크게 달라집니다 */
+  const RULE = {
+    fast: 1.25, // 빛이 남았을 때 맞히면
+    again: [1, 0.7, 0.5], // 같은 주문을 이어 쓰면 줄어드는 위력
+    chain: 1.5, // 서로 다른 주문 세 개를 이어 맞히면
+    crowd: [1, 0.62, 0.46], // 1, 2, 3마리일 때 한 마리의 체력과 공격력
+    heavy: 1.8, // 세 번째 차례마다 오는 센 공격
+    rest: 0.2, // 이야기 전투에서 이긴 뒤 회복
+  };
+  const SPOT = [
+    [[0, 0]],
+    [
+      [-36, 16],
+      [10, -22],
+    ],
+    [
+      [-52, -4],
+      [6, -34],
+      [4, 28],
+    ],
+  ]; // 몬스터가 서는 자리
+  const FOE = { slime: [63, 7], shroom: [70, 8.5], crab: [77, 10], boss: [95, 9.5] }; // 전투장 기본 체력과 공격력
+  /* 상점과 전투장 숫자는 여기서 고칩니다. badge = [전투장 등급 번호, 필요한 휘장 수] */
+  const WEAPON = [
+    { n: '견습 완드', p: 0, d: '입학할 때 받은 지팡이' },
+    { n: '실버 완드', p: 4, d: '주문 위력 +4', gold: 240, badge: [0, 2] },
+    { n: '루나 스태프', p: 8, heal: 3, d: '주문 위력 +8, 맞힐 때마다 체력 +3', gold: 650, badge: [1, 3] },
+    {
+      n: '스타로드',
+      p: 13,
+      shield: 1,
+      d: '주문 위력 +13, 보호막을 두르고 전투 시작',
+      gold: 1500,
+      badge: [2, 4],
+    },
+    {
+      n: '크로노 블레이드',
+      p: 19,
+      twice: 0.2,
+      d: '주문 위력 +19, 20% 확률로 한 번 더 공격',
+      gold: 3200,
+      badge: [3, 5],
+    },
+    {
+      n: '인피니티 스태프',
+      p: 27,
+      heal: 6,
+      shield: 1,
+      d: '주문 위력 +27, 맞힐 때마다 체력 +6, 보호막을 두르고 전투 시작',
+      gold: 7000,
+      badge: [4, 6],
+    },
+  ];
+  // ready: 필드 그림이 있는 펫. 새 그림이 오면 assets.js에 넣고 ready를 1로 바꿉니다
+  const PET = {
+    comma: { n: '에르미', d: '전투마다 한 번 틀린 보기 두 개를 지워 줘요', ready: 1 },
+    pi: {
+      n: '파이',
+      d: '빛이 남는 시간 30초 → 45초, 받는 피해 15% 감소',
+      gold: 900,
+      badge: [1, 2],
+      ready: 1,
+    },
+    radix: {
+      n: '라딕스',
+      d: '전투마다 한 번 답을 가린 풀이를 보여 줘요',
+      gold: 2000,
+      badge: [2, 3],
+      ready: 1,
+    },
+    delta: { n: '델타', d: '전투마다 한 번 틀려도 다시 고를 수 있어요', gold: 4000, badge: [3, 4], ready: 1 },
+    sig: { n: '시그', d: '힘을 모아 세 번째 정답마다 2.5배로 공격해요', gold: 6500, badge: [4, 4], ready: 1 },
+  };
+  const ARENA = [
+    { n: '브론즈', lv: 1, fee: 0, gold: 12, hp: 1, at: 1 },
+    { n: '실버', lv: 3, fee: 15, gold: 20, hp: 1.7, at: 1.3 },
+    { n: '골드', lv: 5, fee: 35, gold: 32, hp: 2.6, at: 1.7 },
+    { n: '플래티넘', lv: 8, fee: 70, gold: 48, hp: 3.8, at: 2.2 },
+    { n: '다이아몬드', lv: 11, fee: 120, gold: 72, hp: 5.2, at: 2.7 },
+  ];
+  const STEP = [1, 1.5, 2.5]; // 1·2·3번째 상대의 상금 배수
+  // 저장 칸 3개. 첫 칸은 예전부터 쓰던 이름이라 하던 저장이 그대로 이어짐
+  const KEYS = ['byeolsem-ep1', 'byeolsem-ep1-2', 'byeolsem-ep1-3'];
+  let slot = 0;
+  const peek = (i) => {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEYS[i]));
+      return d?.name ? d : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  const fresh = () => ({
+    v: 3,
+    name: '',
+    hair: 0,
+    house: 0,
+    lv: 'h1',
+    q: 0,
+    scene: 'yard',
+    u: 8,
+    v2: 10.6,
+    hp: 70,
+    xp: 0,
+    rank: 1,
+    books: 0,
+    dead: [],
+    wrong: [],
+    ok: 0,
+    no: 0,
+    best: 0,
+    run: 0,
+    gold: 0,
+    wp: 0,
+    wps: [0],
+    pt: 'comma',
+    pts: ['comma'],
+    em: [0, 0, 0, 0, 0],
+    clr: 0,
+    sq: 0, // 함께 퀘스트 '스승의 산책': 1 함께 다니는 중, 2 거대 버섯을 이기고 돌아가는 중, 3 끝
+    tip: 0,
+    mv: 6,
+    sv: 7,
+  });
+  S0 = fresh();
+  let mode = 'title',
+    busy = false,
+    B = null;
+  const maxHp = () => 60 + S0.rank * 10;
+  const save = () => {
+    if (mode !== 'play') return;
+    try {
+      localStorage.setItem(KEYS[slot], JSON.stringify(S0));
+    } catch (e) {}
+  };
+  const load = (d) => {
+    S0 = { ...fresh(), ...d, v: 3 };
+    if (S0.snd === 0) S0.mv = S0.sv = 0; // 예전 저장의 '소리 끄기'
+    delete S0.snd;
+    if (d.v !== 3) {
+      [S0.u, S0.v2] = SC[S0.scene].spawn;
+      delete S0.x;
+      delete S0.y;
+    }
+  }; // 이전 판에서 저장한 진행도 이어짐
+  window.claude?.hot?.snapshot?.(() => (mode === 'play' ? { S: S0, slot } : {}));
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+  /* ---------- 소리 ---------- */
+  let ac;
+  const tone = (f, d = 0.15, v = 0.08, type = 'triangle', at = 0) => {
+    if (!ac || !S0.sv) return;
+    v *= S0.sv / 7;
+    const t = ac.currentTime + at,
+      o = ac.createOscillator(),
+      a = ac.createGain();
+    o.type = type;
+    o.frequency.value = f;
+    a.gain.setValueAtTime(0, t);
+    a.gain.linearRampToValueAtTime(v, t + 0.012);
+    a.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(a).connect(ac.destination);
+    o.start(t);
+    o.stop(t + d + 0.02);
+  };
+  const sfx = {
+    tap: () => tone(660, 0.07, 0.04),
+    step: () => tone(150 + Math.random() * 40, 0.05, 0.018, 'sine'),
+    ok: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 0.08, 'triangle', i * 0.07)),
+    no: () => [220, 185].forEach((f, i) => tone(f, 0.3, 0.09, 'sawtooth', i * 0.12)),
+    hit: () => {
+      tone(110, 0.2, 0.14, 'square');
+      tone(70, 0.25, 0.12);
+    },
+    up: () => [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.4, 0.08, 'triangle', i * 0.1)),
+  };
+  // 장면에 맞는 곡 고르기
+  let tune = null; // 이야기 장면에서 잠깐 다른 곡을 쓸 때. 'none'이면 조용히
+  const setTune = (k) => {
+    tune = k;
+    bgm();
+  };
+  const song = () =>
+    tune || (mode !== 'play' ? 'title' : B ? (B.o.mob === 'boss' ? 'boss' : 'battle') : S0.scene);
+  const bgm = () => {
+    Music.volume(S0.mv / 10);
+    Music.play(song());
+    Music.prepare(mode === 'play' && S0.scene === 'tower' ? ['battle', 'boss'] : ['battle']);
+  };
+  setInterval(() => song() !== Music.want && bgm(), 200);
+  Music.prepare(['title', 'battle']);
+  // 휴대폰은 화면을 한 번 누른 뒤에만 소리를 낼 수 있음
+  const wake = () => {
+    try {
+      if (!ac) {
+        ac = new (window.AudioContext || webkitAudioContext)();
+        Music.start(ac);
+        Music.prepare(['battle']);
+        for (const k of ['yard', 'boss']) Music.file(k).catch(() => {});
+      }
+      if (ac.state !== 'running' && !document.hidden) ac.resume();
+    } catch (e) {}
+  };
+  for (const k of ['pointerdown', 'pointerup', 'keydown']) addEventListener(k, wake, { passive: true });
+  document.addEventListener('visibilitychange', () => ac && (document.hidden ? ac.suspend() : ac.resume()));
+
+  /* ---------- 에셋 굽기와 길 찾기 ---------- */
+  let RS = 2,
+    W = 0,
+    H = 0,
+    DPR = 1;
+  const SPR = {},
+    world = {};
+  const walking = () => S0.sq === 1 || S0.sq === 2;
+  const gone = (o) => S0.dead.includes(o.id) || (o.id === 'owl' && walking());
+  const doorKey = () => [S0.q >= 2, S0.q >= 3, S0.q >= 5, walking()].join();
+  function spr(p) {
+    const [k, , , w, d, h, a = [], , rot] = p,
+      id = k + '|' + a + '|' + (rot || 0);
+    if (SPR[id]) return SPR[id];
+    const x0 = -d * C - 26,
+      y0 = -h - 26,
+      ww = (w + d) * C + 52,
+      hh = (w + d) * Q2 + h + 60;
+    const c = onto(ww, hh, RS, () => {
+      g.translate(-x0, -y0);
+      if (rot) {
+        box(
+          w,
+          d,
+          17,
+          lid('#8a6244'),
+          (q, e) => {
+            rr('#3b281f', 0, -e, q, e);
+            rr('#7a563c', 0, -e, q, 6);
+          },
+          (q, e) => {
+            rr('#3b281f', 0, -e, q, e);
+            rr('#6a4a33', 0, -e, q, 6);
+            for (const x of [4, q - 12]) rr('#5a3e2b', x, -e, 8, e);
+          },
+        );
+      } else {
+        if (/pillar|plant|globe|barrel|urn|gear/.test(k))
+          (g.translate(...pr(w / 2, d / 2), 0), g.translate(0, -8));
+        PR[k](...a);
+      }
+    });
+    return (SPR[id] = { c, x0, y0, ww, hh });
+  }
+  function build(n) {
+    const s = SC[n],
+      key = doorKey();
+    if (world[n]?.key === key) return world[n];
+    const [bx, by, bw, bh] = s.box;
+    const ps = s
+      .props()
+      .map((p) => ({ p, k: p[0], u: p[1], v: p[2], w: p[3], d: p[4], h: p[5], z: p[7] || 0 }))
+      .sort((a, b) => a.u + a.w / 2 + a.v + a.d / 2 - (b.u + b.w / 2 + b.v + b.d / 2));
+    const ground = onto(bw, bh, RS, () => {
+      g.translate(-bx, -by);
+      s.ground(S0.q);
+      for (const p of ps)
+        if (!/steps|bal|rail/.test(p.k))
+          onFloor(p.z, () => {
+            const m = /shelf|cabinet/.test(p.k) ? 1.1 : 0.55;
+            g.fillStyle = '#120a1055';
+            g.beginPath();
+            if (/pillar|plant|globe|barrel|urn|gear/.test(p.k))
+              g.ellipse(
+                (p.u + p.w * 0.7) * U,
+                (p.v + p.d * 0.7) * U,
+                p.w * 0.8 * U,
+                p.d * 0.8 * U,
+                0,
+                0,
+                TAU,
+              );
+            else {
+              const a = p.u * U,
+                b = p.v * U,
+                q = p.w * U,
+                e = p.d * U,
+                r = m * 14;
+              g.moveTo(a + q, b);
+              g.lineTo(a + q + r, b + r);
+              g.lineTo(a + q + r, b + e + r);
+              g.lineTo(a + r, b + e + r);
+              g.lineTo(a, b + e);
+              g.lineTo(a + q, b + e);
+            }
+            g.fill();
+          });
+    });
+    const K = 0.25,
+      mu = Math.max(...s.poly.map((p) => p[2])),
+      mv = Math.max(...s.poly.map((p) => p[3])),
+      cw = (mu / K) | 0,
+      ch = (mv / K) | 0,
+      grid = new Uint8Array(cw * ch),
+      R = 0.24;
+    const inR = (a, u, v, r = 0) => u > a[0] - r && u < a[2] + r && v > a[1] - r && v < a[3] + r,
+      solid = ps.filter((p) => !/steps|bal|rail/.test(p.k));
+    const free = (u, v) => {
+      const wk = s.walk.some((a) => inR(a, u, v));
+      if (!wk && (!s.area.some((a) => inR(a, u, v)) || s.block.some((a) => inR(a, u, v, 0.12)))) return false;
+      if (solid.some((p) => inR([p.u, p.v, p.u + p.w, p.v + p.d], u, v, R))) return false;
+      return !s.o.some((o) => o.r && !gone(o) && Math.hypot(u - o.u, v - o.v) < o.r + R);
+    };
+    for (let j = 0; j < ch; j++)
+      for (let i = 0; i < cw; i++) grid[j * cw + i] = free((i + 0.5) * K, (j + 0.5) * K) ? 1 : 0;
+    return (world[n] = { ps, ground, grid, cw, ch, K, free, key });
+  }
+  function route(u0, v0, u1, v1) {
+    const w = build(S0.scene),
+      { K, cw, ch, grid, free } = w,
+      id = (u, v) =>
+        Math.max(0, Math.min(ch - 1, (v / K) | 0)) * cw + Math.max(0, Math.min(cw - 1, (u / K) | 0)),
+      pt = (c) => [((c % cw) + 0.5) * K, (((c / cw) | 0) + 0.5) * K];
+    const from = new Int32Array(grid.length).fill(-1),
+      cost = new Float32Array(grid.length).fill(1e9);
+    const near = (u, v, ok) => {
+      let b = -1,
+        bd = 1e9;
+      for (let i = 0; i < grid.length; i++)
+        if (grid[i] && (!ok || cost[i] < 1e8)) {
+          const [a, c] = pt(i),
+            d = (a - u) ** 2 + (c - v) ** 2;
+          if (d < bd) {
+            bd = d;
+            b = i;
+          }
+        }
+      return b;
+    };
+    const s = near(u0, v0),
+      bk = [[s]];
+    cost[s] = 0;
+    from[s] = s; // 가까운 칸부터 퍼져 나가며 모든 칸까지의 길이를 구함
+    for (let q = 0; q < bk.length; q++)
+      for (const c of bk[q] || []) {
+        if (cost[c] < q / 2 - 0.51) continue;
+        const x = c % cw,
+          y = (c / cw) | 0;
+        for (let dy = -1; dy < 2; dy++)
+          for (let dx = -1; dx < 2; dx++) {
+            if (!dx && !dy) continue;
+            const nx = x + dx,
+              ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= cw || ny >= ch) continue;
+            const n = ny * cw + nx;
+            if (!grid[n] || (dx && dy && (!grid[y * cw + nx] || !grid[ny * cw + x]))) continue;
+            const nc = cost[c] + (dx && dy ? 1.414 : 1);
+            if (nc < cost[n] - 0.01) {
+              cost[n] = nc;
+              from[n] = c;
+              (bk[Math.ceil(nc * 2)] ||= []).push(n);
+            }
+          }
+      }
+    let t = id(u1, v1),
+      ex = grid[t] && cost[t] < 1e8 && free(u1, v1);
+    if (!ex) t = near(u1, v1, 1);
+    let ps = [],
+      c = t;
+    while (c !== s) {
+      ps.unshift(pt(c));
+      c = from[c];
+    }
+    if (ex) {
+      ps.pop();
+      ps.push([u1, v1]);
+    }
+    const zf = SC[S0.scene].z,
+      los = (a, b) => {
+        const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.08);
+        let z = zf(...a);
+        for (let i = 1; i <= n; i++) {
+          const u = a[0] + ((b[0] - a[0]) * i) / n,
+            v = a[1] + ((b[1] - a[1]) * i) / n,
+            q = zf(u, v);
+          if (!free(u, v) || Math.abs(q - z) > 6) return false;
+          z = q;
+        }
+        return true;
+      };
+    const out = [];
+    let a = [u0, v0],
+      i = 0;
+    while (i < ps.length) {
+      let j = ps.length - 1;
+      while (j > i && !los(a, ps[j])) j--;
+      out.push(ps[j]);
+      a = ps[j];
+      i = j + 1;
+    }
+    return out;
+  }
+
+  /* ---------- 화면 ---------- */
+  const P = {
+    u: 8,
+    v: 10.6,
+    x: 0,
+    y: 0,
+    path: [],
+    flip: 0,
+    back: 0,
+    ph: 0,
+    cast: 0,
+    hurt: 0,
+    hop: 0,
+    near: null,
+    want: null,
+  };
+  let cx = 0,
+    cy = 0,
+    zoom = 1,
+    anc = 0.55,
+    shake = 0,
+    parts = [],
+    floats = [],
+    ripple = null,
+    sBase = 1,
+    pet = { u: 7, v: 11, lu: 7, lv: 11, f: 0 },
+    capT = 0,
+    capS = '';
+  const place = () => {
+      const p = pr(P.u, P.v, SC[S0.scene].z(P.u, P.v));
+      P.x = p[0];
+      P.y = p[1];
+    },
+    caption = (s) => {
+      capS = s;
+      capT = 2.4;
+    };
+  const turn = (du, dv) => {
+    const sx = du - dv,
+      sy = du + dv;
+    if (Math.abs(sx) > 0.02) P.flip = sx < 0;
+    if (Math.abs(sy) > 0.02) P.back = sy < -0.02;
+  };
+  function size() {
+    DPR = Math.min(devicePixelRatio || 1, 2);
+    W = cv.clientWidth || 1;
+    H = cv.clientHeight || 1;
+    cv.width = W * DPR;
+    cv.height = H * DPR;
+    $('stage').width = W * DPR;
+    $('stage').height = H * DPR;
+    sBase = Math.max(0.95, Math.min(W, H) / 440);
+    const r = Math.min(2.6, Math.max(1.3, sBase * DPR * 1.05));
+    if (Math.abs(r / RS - 1) > 0.2 || !Object.keys(world).length) {
+      RS = r;
+      for (const k in SPR) delete SPR[k];
+      for (const k in world) delete world[k];
+    }
+  }
+  size();
+  place();
+  const ro = new ResizeObserver(size);
+  ro.observe(cv);
+  const keys = {};
+  let last = 0,
+    stepT = 0;
+  const offer = () => S0.q >= 3 && !S0.sq && S0.books > 2;
+  const mark = (id) =>
+    (offer() && id === 'owl') ||
+    (S0.sq === 1 && id === (S0.scene === 'yard' ? 'toLib' : 'giant')) ||
+    {
+      0: 'owl',
+      1: 'lumi',
+      2: S0.scene === 'yard' ? 'toLib' : 'chest',
+      3: S0.scene === 'library' ? 'out' : S0.scene === 'yard' ? 'toTow' : 'boss',
+    }[S0.q] === id;
+  const HSH = (r, a = 0.42) => {
+    g.fillStyle = `rgba(18,10,16,${a})`;
+    g.beginPath();
+    g.ellipse(1.5, 0.5, r, r * 0.42, 0, 0, TAU);
+    g.fill();
+  };
+  function label(s, x, y, on) {
+    g.font = `700 11px 'Gothic A1',sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const w = g.measureText(s).width + 9;
+    rr(on ? '#1d1520e0' : '#1d152099', x - w / 2, y - 7.5, w, 15, 2);
+    if (on) st('#c9a55a', 0.9, rp(x - w / 2, y - 7.5, w, 15, 2));
+    g.fillStyle = on ? '#f5dfa6' : '#f4ecdd';
+    g.fillText(s, x, y + 0.6);
+  }
+  function bang(x, y) {
+    const b = Math.sin(now * 4) * 2.2;
+    at(x, y + b, 1, 1, () => {
+      halo(0, -7, 18, '#f7dc9a77');
+      S('M0 4L-5.5-4L-3.4-16H3.4L5.5-4Z', '#e0b04c', {
+        lw: 1,
+        in() {
+          F('#fff4cc', 'M0 4L-5.5-4L-3.4-16H-.6L-1.4-4Z');
+        },
+      });
+    });
+  }
+  const inFront = (u, v, p) => u >= p.u + p.w - 0.02 || v >= p.v + p.d - 0.02;
+  function draw(t) {
+    requestAnimationFrame(draw);
+    const dt = Math.min((t - last) / 1000, 0.05) || 0;
+    last = t;
+    now = t / 1000;
+    const s0 = SC[S0.scene],
+      wd = build(S0.scene);
+    g = main;
+    let mv = false;
+    if (mode === 'play' && !busy) {
+      let kx = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0),
+        ky = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0),
+        du = 0,
+        dv = 0;
+      const sp = 3.5 * dt;
+      if (kx || ky) {
+        P.path = [];
+        P.want = null;
+        du = kx + ky * 1.4;
+        dv = ky * 1.4 - kx;
+        const l = Math.hypot(du, dv);
+        du /= l;
+        dv /= l;
+      } else if (P.path.length) {
+        const [a, b] = P.path[0],
+          d = Math.hypot(a - P.u, b - P.v);
+        if (d <= sp) {
+          P.path.shift();
+          P.u = a;
+          P.v = b;
+          mv = P.path.length > 0;
+        } else {
+          du = (a - P.u) / d;
+          dv = (b - P.v) / d;
+        }
+      }
+      if (du || dv) {
+        const ou = P.u,
+          ov = P.v,
+          nu = P.u + du * sp,
+          nv = P.v + dv * sp,
+          zc = (a, b) => Math.abs(s0.z(a, b) - s0.z(P.u, P.v)) < 9,
+          ok = (a, b) => P.path.length || (wd.free(a, b) && zc(a, b));
+        if (ok(nu, nv)) {
+          P.u = nu;
+          P.v = nv;
+        } else if (ok(nu, P.v)) P.u = nu;
+        else if (ok(P.u, nv)) P.v = nv;
+        const dd = Math.hypot(P.u - ou, P.v - ov);
+        mv = dd > 0.002;
+        P.ph += dd * 6.2;
+        if (mv) turn(P.u - ou, P.v - ov);
+        stepT += dd;
+        if (stepT > 0.62) {
+          stepT = 0;
+          sfx.step();
+        }
+        if (mv) $('tip').hidden = true;
+      }
+      S0.u = P.u;
+      S0.v2 = P.v;
+      place();
+      const ds = (o) => Math.hypot(o.u - P.u, o.v - P.v);
+      drift(dt);
+      for (const o of objs()) {
+        const d = ds(o);
+        if (o.fog && d < (o.still ? 1.5 : 0.95)) {
+          P.path = [];
+          fight(ambush(o));
+          break;
+        }
+        if (o.mob && o.mob === 'boss' && !S0.dead.includes('m3')) {
+          if (d < 3) hint('시계탑의 안개구름을 먼저 걷어 내야 해요');
+          continue;
+        }
+        if (o.mob && d < (o.mob === 'boss' ? 2.3 : 2.05)) {
+          P.path = [];
+          fight(o);
+          break;
+        }
+        if (o.wall && d < 2 && cleared() < +o.id[4]) {
+          hint('안개구름을 걷어 내야 책이 보여요');
+          continue;
+        }
+        if (o.wall && d < 2) {
+          P.path = [];
+          use(o);
+          break;
+        }
+      }
+      const n = busy
+        ? null
+        : objs()
+            .filter(
+              (o) =>
+                !o.mob &&
+                !o.fog &&
+                !o.wall &&
+                ds(o) < 1.35 + (o.r || 0) &&
+                Math.abs(s0.z(o.u, o.v) - s0.z(P.u, P.v)) < 20,
+            )
+            .sort((a, b) => ds(a) - ds(b))[0];
+      if (P.want && !P.path.length) {
+        const o = P.want;
+        P.want = null;
+        if (n === o) use(o);
+      }
+      if (n !== P.near) {
+        P.near = n;
+        $('act').hidden = !n;
+        if (n) $('act').textContent = n.v2;
+      }
+    } else if (P.near) {
+      P.near = null;
+      $('act').hidden = true;
+    }
+    P.mov = mv;
+    if (!B && walking()) {
+      // 주인공이 지나온 길을 1.3칸 뒤에서 그대로 밟음 (가구를 뚫지 않게)
+      const t = ally.trail,
+        e = t.at(-1);
+      if (!e || Math.hypot(e[0] - P.u, e[1] - P.v) > 0.12) t.push([P.u, P.v]);
+      if (t.length > 60) t.shift();
+      let far = Math.hypot(P.u - ally.u, P.v - ally.v);
+      ally.mov = false;
+      if (far > 1.3 && t.length) {
+        let left = Math.min(3.7, 3.5 * (far - 0.8)) * dt;
+        const ou = ally.u,
+          ov = ally.v;
+        while (left > 0 && t.length) {
+          const [a, b] = t[0],
+            l = Math.hypot(a - ally.u, b - ally.v);
+          if (l <= left) {
+            [ally.u, ally.v] = t.shift();
+            left -= l;
+          } else {
+            ally.u += ((a - ally.u) / l) * left;
+            ally.v += ((b - ally.v) / l) * left;
+            left = 0;
+          }
+        }
+        const du = ally.u - ou,
+          dv = ally.v - ov,
+          dd = Math.hypot(du, dv);
+        ally.mov = dd > 0.002;
+        ally.ph += dd * 6.2;
+        if (Math.abs(du - dv) > 0.004) ally.flip = du - dv < 0;
+        if (Math.abs(du + dv) > 0.004) ally.back = du + dv < 0;
+      }
+    }
+    if (!B) {
+      const tu = P.u + (P.flip ? 0.5 : -0.5) * (P.back ? -1 : 1) + 0.15,
+        tv = P.v + (P.flip ? -0.5 : 0.5) + 0.3;
+      pet.u += (tu - pet.u) * Math.min(1, dt * 4);
+      pet.v += (tv - pet.v) * Math.min(1, dt * 4);
+    }
+    const port = W / H < 0.8,
+      zt = mode === 'title' ? (port ? 1 : 1.05) : B ? 1.35 : busy && !$('talk').hidden ? 1.12 : 1,
+      at0 = mode === 'title' ? 0.62 : B ? (port ? 0.36 : 0.42) : 0.54;
+    zoom += (zt - zoom) * Math.min(1, dt * 5);
+    anc += (at0 - anc) * Math.min(1, dt * 5);
+    const s = sBase * zoom,
+      vw = W / s,
+      vh = H / s,
+      [bx, by, bw, bh] = s0.box;
+    const T0 = pr(7, 6);
+    let lx = mode === 'title' ? T0[0] : P.x + (B ? B.gap / 2 : 0),
+      ty = (mode === 'title' ? T0[1] : P.y - 24) - vh * anc;
+    if (mode === 'play' && !B && $('talk').hidden && bh > vh * 0.8)
+      ty = Math.max(by - vh * 0.1, Math.min(ty, by + bh - vh * 0.88));
+    if (P.snap) {
+      cx = lx;
+      cy = ty;
+      P.snap = 0;
+    } else {
+      cx += (lx - cx) * Math.min(1, dt * 6);
+      cy += (ty - cy) * Math.min(1, dt * 6);
+    }
+    shake *= 0.86;
+    const jx = calm ? 0 : (Math.random() - 0.5) * shake,
+      jy = calm ? 0 : (Math.random() - 0.5) * shake;
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.fillStyle = '#171116';
+    g.fillRect(0, 0, W, H);
+    g.setTransform(DPR * s, 0, 0, DPR * s, (-(cx - vw / 2) * s + jx) * DPR, (-cy * s + jy) * DPR);
+    g.drawImage(wd.ground, bx, by, bw, bh);
+    // 가구는 정해진 순서로, 움직이는 것은 앞뒤를 따져 사이에 끼워 그림
+    const D = [],
+      vis = (x, y, w, h) => x + w > cx - vw / 2 && x - w < cx + vw / 2 && y > cy - 30 && y - h < cy + vh + 30;
+    if (mode !== 'make')
+      for (const o of objs()) {
+        if (B && (o.mob || o.fog)) continue;
+        const q = pr(o.u, o.v, s0.z(o.u, o.v));
+        o.x = q[0];
+        o.y = q[1];
+        if (o.hid) continue;
+        if (
+          B &&
+          Math.abs(q[0] - P.x - B.gap / 2) < B.gap + (B.ally ? 40 : 0) &&
+          Math.abs(q[1] - P.y) < (B.ally ? 110 : 70)
+        )
+          continue;
+        D.push([
+          o.u,
+          o.v,
+          () =>
+            at(o.x, o.y, 1, 1, () => {
+              if (o.fog) fogDraw(o);
+              else if (o.mob) {
+                HSH(o.mob === 'boss' ? 34 : 26);
+                mob(o.mob);
+              } else {
+                if (/owl|lumi/.test(o.id)) HSH(12);
+                else HSH(20, 0.35);
+                o.d();
+              }
+            }),
+        ]);
+      }
+    if (B && !B.gone)
+      for (const f of B.foes) {
+        if (f.hp <= 0 && f.flash <= 0) continue;
+        const eu = P.u + (B.gap + f.dx) / 2 / C + f.dy / 2 / Q2,
+          ev = P.v - (B.gap + f.dx) / 2 / C + f.dy / 2 / Q2;
+        D.push([
+          eu,
+          ev,
+          () =>
+            at(
+              P.x + B.gap + f.dx + f.kick,
+              P.y + f.dy,
+              B.foes.length > 1 ? 0.74 : 1,
+              B.foes.length > 1 ? 0.74 : 1,
+              () => {
+                HSH(f.k === 'boss' ? 34 : 26);
+                if (f.flash > 0 && Math.sin(now * 50) > 0) g.globalAlpha = 0.5;
+                mob(f.k, B.mad, f.kick < -3);
+                g.globalAlpha = 1;
+              },
+            ),
+        ]);
+      }
+    if (mode === 'play')
+      D.push([
+        P.u,
+        P.v,
+        () =>
+          at(P.x + P.hop, P.y, 1, 1, () => {
+            HSH(11.5);
+            if (P.hurt > 0 && Math.sin(now * 50) > 0) g.globalAlpha = 0.55;
+            hero({
+              flip: P.flip,
+              back: P.back,
+              ph: P.ph,
+              mov: P.mov,
+              cast: Math.max(0, P.cast),
+              look: S0.hair,
+              arm: S0.wp,
+            });
+            g.globalAlpha = 1;
+          }),
+      ]);
+    if (mode === 'play' && (B ? B.ally : walking())) {
+      const w = B?.ally || 'orr',
+        [dx, dy] = [-23, -30],
+        u = B ? P.u + dx / 2 / C + dy / 2 / Q2 : ally.u,
+        v = B ? P.v - dx / 2 / C + dy / 2 / Q2 : ally.v,
+        q = B ? [P.x + dx, P.y + dy] : pr(u, v, s0.z(Math.max(0.1, u), Math.max(0.1, v)));
+      ally.x = q[0];
+      ally.y = q[1];
+      D.push([
+        u,
+        v,
+        () =>
+          at(
+            q[0] + (ally.cast > 0 ? 10 * Math.sin(Math.min(1, (1.1 - ally.cast) * 4) * 1.57) : 0),
+            q[1],
+            1,
+            1,
+            () => {
+              HSH(13);
+              if (B && ally.cast > 0) {
+                halo(w === 'orr' ? 44 : 30, w === 'orr' ? -48 : -36, 26, '#fff0a8aa');
+                sprite(w + 'Cast');
+              } else if (ally.mov && !B)
+                sprite(ally.back ? 'orrBack' : 'orr', { flip: ally.flip, lean: 0.02, ph: ally.ph * 0.62 });
+              else sprite(ally.back && !B ? 'orrBack' : w, { flip: !B && ally.flip, sq: breathe(3) });
+            },
+          ),
+      ]);
+    }
+    if (S0.q >= 2 && mode === 'play') {
+      const u = B ? P.u - 0.45 : pet.u,
+        v = B ? P.v + 0.45 : pet.v,
+        q = pr(u, v, s0.z(Math.max(0.1, u), Math.max(0.1, v)));
+      D.push([
+        u,
+        v,
+        () =>
+          at(q[0], q[1], 1, 1, () => {
+            const mv = Math.abs(u - pet.lu) + Math.abs(v - pet.lv) > 0.004;
+            if (mv && !B) pet.f = u - pet.lu - (v - pet.lv) < 0;
+            if (B) pet.f = 0;
+            pet.lu = u;
+            pet.lv = v;
+            HSH(9, 0.36);
+            pet.ph = (pet.ph || 0) + dt * 13;
+            petDraw({ k: S0.pt, flip: pet.f, mov: mv, ph: pet.ph });
+          }),
+      ]);
+    }
+    const slot = D.map((d) => {
+      let i = 0;
+      wd.ps.forEach((p, k) => {
+        if (inFront(d[0], d[1], p)) i = k + 1;
+      });
+      return [i, d[0] + d[1], d[2]];
+    }).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let di = 0;
+    if (ripple) {
+      ripple.l -= dt;
+      if (ripple.l <= 0) ripple = null;
+      else {
+        const k = 1 - ripple.l / 0.5;
+        g.globalAlpha = (1 - k) * 0.9;
+        st('#f5dfa6', 1.4, op(ripple.x, ripple.y, 4 + 13 * k, 2 + 6.5 * k));
+        g.globalAlpha = 1;
+      }
+    }
+    for (let i = 0; i <= wd.ps.length; i++) {
+      while (di < slot.length && slot[di][0] <= i) slot[di++][2]();
+      const p = wd.ps[i];
+      if (!p) break;
+      const q = pr(p.u, p.v, p.z),
+        S1 = spr(p.p),
+        x = q[0] + S1.x0,
+        y = q[1] + S1.y0;
+      if (x > cx + vw / 2 || x + S1.ww < cx - vw / 2 || y > cy + vh || y + S1.hh < cy) continue;
+      const hide =
+        mode === 'play' &&
+        !/steps|bal|rail/.test(p.k) &&
+        !inFront(P.u, P.v, p) &&
+        (p.k === 'pillar'
+          ? Math.abs(q[0] - P.x) < 20 && q[1] - P.y < 170 && q[1] > P.y
+          : P.x > x + 20 && P.x < x + S1.ww - 20 && y + 20 < P.y && q[1] + p.d * Q2 > P.y);
+      p.a = (p.a ?? 1) + ((hide ? 0.38 : 1) - (p.a ?? 1)) * Math.min(1, dt * 9);
+      g.globalAlpha = p.a;
+      g.drawImage(S1.c, x, y, S1.ww, S1.hh);
+      g.globalAlpha = 1;
+    }
+    if (!calm) {
+      g.fillStyle = '#fff0c4';
+      for (let i = 0; i < 26; i++) {
+        const x = bx + rnd(i) * bw + Math.sin(now * 0.4 + i) * 16,
+          y = by + ((rnd(i + 9) * bh - now * 5 * (0.5 + rnd(i + 2)) + bh * 9) % bh);
+        g.globalAlpha = 0.16 + 0.16 * Math.sin(now * 1.4 + i * 2);
+        g.fillRect(x, y, 1.5, 1.5);
+      }
+      g.globalAlpha = 1;
+    }
+    if (B && !B.gone && B.foes.length > 1)
+      for (const f of B.foes) {
+        if (f.hp <= 0) continue;
+        const x = P.x + B.gap + f.dx,
+          y = P.y + f.dy + 7;
+        rr('#1d1520', x - 19, y, 38, 6);
+        rr(f === B.now ? '#e0606c' : '#a06a70', x - 18, y + 1, (36 * f.hp) / f.max, 4);
+        if (f === B.now)
+          S(`M${x - 5} ${y - 21 - MOB[f.k].t * 0.74 + Math.sin(now * 5) * 2}h10l-5 7Z`, '#f5dfa6', { lw: 1 });
+      }
+    if (mode === 'play' && !B && $('talk').hidden)
+      for (const o of objs()) {
+        if (o.fog) continue;
+        const h = o.mob ? MOB[o.mob].t : o.h;
+        if (!vis(o.x, o.y, 90, h + 60)) continue;
+        const on = o === P.near;
+        if (!o.nl && (!o.hid || on || mark(o.id)))
+          label(o.mob ? MOB[o.mob].n : o.n, o.x, o.hid ? o.y - h : o.y + 12, on);
+        if (mark(o.id) && !busy) bang(o.x, o.y - h - (o.hid && !o.nl ? 14 : 4) - (o.nl ? 18 : 0));
+      }
+    P.cast -= dt;
+    ally.cast -= dt;
+    P.hurt -= dt;
+    P.hop *= 0.85;
+    if (B) {
+      for (const f of B.foes) {
+        f.flash -= dt;
+        f.kick *= 0.85;
+      }
+    }
+    parts = parts.filter((p) => (p.l -= dt) > 0);
+    for (const p of parts) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += (p.g ?? 120) * dt;
+      g.globalAlpha = Math.min(1, p.l * 2.5);
+      if (p.t) {
+        g.font = `700 ${p.r}px ${FONT}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.lineJoin = 'round';
+        g.lineWidth = 2.6;
+        g.strokeStyle = '#2b2027';
+        g.strokeText(p.t, p.x, p.y);
+        g.fillStyle = p.c;
+        g.fillText(p.t, p.x, p.y);
+      } else star(p.x, p.y, p.r * 0.7, p.c);
+      g.globalAlpha = 1;
+    }
+    floats = floats.filter((p) => (p.l -= dt) > 0);
+    for (const p of floats) {
+      p.y -= 16 * dt;
+      g.globalAlpha = Math.min(1, p.l * 2);
+      g.lineWidth = 3.4;
+      g.strokeStyle = '#1d1520';
+      g.lineJoin = 'round';
+      g.font = `700 ${p.z}px ${FONT}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.strokeText(p.s, p.x, p.y);
+      g.fillStyle = p.c;
+      g.fillText(p.s, p.x, p.y);
+      g.globalAlpha = 1;
+    }
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.fillStyle = vig();
+    g.fillRect(0, 0, W, H);
+    if (capT > 0) {
+      capT -= dt;
+      g.globalAlpha = Math.min(1, capT, (2.4 - capT) * 3);
+      tx(capS, W / 2, H * 0.27, 24, '#f5dfa6');
+      st('#c9a55a', 1, `M${W / 2 - 70} ${H * 0.27 + 22}h140`);
+      g.globalAlpha = 1;
+    }
+    if (B?.qed > 0) cutIn(dt);
+    if (mode === 'play') hudArt();
+    if (!$('stage').hidden) stage();
+  }
+  let vg,
+    vk = '';
+  const vig = () => {
+    if (vk !== W + 'x' + H) {
+      vk = W + 'x' + H;
+      vg = g.createRadialGradient(
+        W / 2,
+        H * 0.5,
+        Math.min(W, H) * 0.42,
+        W / 2,
+        H * 0.5,
+        Math.hypot(W, H) * 0.6,
+      );
+      vg.addColorStop(0, '#120a1000');
+      vg.addColorStop(1, '#120a1080');
+    }
+    return vg;
+  };
+  /* ---------- 함께 싸우는 인물: 매쓰로드(퀘스트), 루미(연습) ---------- */
+  const ally = { u: 0, v: 0, x: 0, y: 0, ph: 0, cast: 0, flip: 0, back: 0, mov: false, trail: [] };
+  const regroup = () => {
+    // 장소가 바뀌거나 전투가 끝나면 주인공 옆에서 다시 시작
+    const w = build(S0.scene);
+    [ally.u, ally.v] = [
+      [P.u - 0.9, P.v],
+      [P.u, P.v - 0.9],
+      [P.u + 0.9, P.v],
+      [P.u, P.v + 0.9],
+    ].find(([a, b]) => w.free(a, b)) || [P.u, P.v];
+    ally.trail = [];
+    ally.back = 0;
+    ally.flip = 0;
+  };
+  const QED = 2.1;
+  function cutIn(dt) {
+    B.qed -= dt;
+    const t = QED - B.qed,
+      a = Math.min(1, t * 5, B.qed * 4),
+      h = Math.min(H * 0.36, 330),
+      y = H * 0.17,
+      sl = calm ? 0 : (1 - Math.min(1, t * 3.2)) ** 3;
+    g.save();
+    g.globalAlpha = a;
+    g.fillStyle = '#120a10b0';
+    g.fillRect(0, 0, W, H);
+    g.beginPath();
+    g.moveTo(0, y + 22);
+    g.lineTo(W, y);
+    g.lineTo(W, y + h - 22);
+    g.lineTo(0, y + h);
+    g.closePath();
+    g.save();
+    g.clip();
+    g.fillStyle = G(0, y, W, y + h, '#2a2140', '#6a4f8c');
+    g.fillRect(0, y, W, h);
+    g.strokeStyle = '#f5dfa633';
+    g.lineWidth = 2;
+    for (let i = 0; i < 16; i++) {
+      const q = y + ((i * 47) % h),
+        x = (((i * 131 - (calm ? 0 : t * 900)) % (W + 200)) + W + 200) % (W + 200);
+      g.beginPath();
+      g.moveTo(x - 200, q);
+      g.lineTo(x - 60, q - 6);
+      g.stroke();
+    }
+    const im = IMG[FIELD.orrCast.f];
+    if (usable(im)) {
+      const z = (h * 1.28) / im.naturalHeight,
+        x = Math.min(W * 0.34, W / 2 - 40) - im.naturalWidth * z * 0.5 - sl * W;
+      drawScaled(im, x, y + 6, im.naturalWidth * z, im.naturalHeight * z);
+    }
+    g.restore();
+    g.strokeStyle = '#e8c878';
+    g.lineWidth = 3;
+    g.stroke();
+    if (t > 0.35) {
+      const k = Math.min(1, (t - 0.35) * 6),
+        z = Math.min(58, W * 0.135) * (calm ? 1 : 1.6 - 0.6 * k);
+      g.globalAlpha = a * k;
+      g.textAlign = 'right';
+      g.textBaseline = 'alphabetic';
+      g.lineJoin = 'round';
+      g.strokeStyle = '#1d1520';
+      g.lineWidth = 8;
+      g.font = `700 ${z}px 'Gowun Batang',serif`;
+      g.strokeText('Q.E.D.', W - 16, y + h - 44);
+      g.fillStyle = '#f8e6b0';
+      g.fillText('Q.E.D.', W - 16, y + h - 44);
+      g.font = `700 15px 'Gothic A1',sans-serif`;
+      g.lineWidth = 5;
+      g.strokeText('이것으로 증명은 끝났네', W - 18, y + h - 20);
+      g.fillText('이것으로 증명은 끝났네', W - 18, y + h - 20);
+    }
+    g.restore();
+  }
+  // 정답을 맞힌 뒤 이어지는 동료의 차례. 매쓰로드는 연속 정답 수에 따라 스킬이 달라짐
+  async function allyTurn() {
+    const say1 = (s, c = '#f5dfa6') => float(s, P.x + B.gap / 2, up(116), c, 17);
+    const strike = async (f, d, gap) => {
+      f.hp -= d;
+      f.flash = 0.3;
+      f.kick = 18;
+      shake = 8;
+      sfx.hit();
+      foeBar();
+      burst(P.x + B.gap + f.dx, P.y + f.dy - 26, ['#f5dfa6', '#fff', '#b394d2'], 16);
+      float(d, P.x + B.gap + f.dx, P.y + f.dy - 66, '#f5dfa6', 19);
+      await wait(gap);
+    };
+    ally.cast = 1.1;
+    if (B.ally === 'lumi') {
+      const h = Math.round(maxHp() * 0.12);
+      S0.hp = Math.min(maxHp(), S0.hp + h);
+      say1('루미의 빛의 손');
+      burst(P.x, up(30), ['#fff0a8', '#e6c8f0', '#fff'], 18);
+      float('+' + h, P.x, up(76), '#c9f0b0', 15);
+      hud();
+      return wait(800);
+    }
+    await wait(250);
+    if (B.run >= 3) {
+      setTune('none');
+      B.qed = QED;
+      sfx.up();
+      await wait(QED * 1000 - 250);
+      shake = 22;
+      sfx.hit();
+      for (const f of alive()) {
+        float(f.hp + 999, P.x + B.gap + f.dx, P.y + f.dy - 70, '#fff0a8', 24);
+        f.hp = 0;
+        f.flash = 0.7;
+        burst(P.x + B.gap + f.dx, P.y + f.dy - 34, ['#fff0a8', '#fff', '#f5dfa6', '#b394d2'], 46);
+      }
+      foeBar();
+      return wait(900);
+    }
+    if (B.run === 1) {
+      say1('등식의 저울');
+      await strike(B.now.hp > 0 ? B.now : alive()[0], 60 + 2 * B.took, 700);
+      return;
+    }
+    say1('무한급수');
+    for (let d = 80, i = 0; d >= 5; d /= 2, i++) {
+      const l = alive();
+      if (!l.length) break;
+      ally.cast = 1.1;
+      await strike(l[i % l.length], d, 230);
+    }
+    say1('아무리 더해도 160을 넘지 않지', '#fff6e0');
+    await wait(600);
+  }
+  const objs = () =>
+    SC[S0.scene].o.filter((o) =>
+      o.still ? S0.sq === 1 : o.fog ? S0.books && now > (o.back || 0) : !gone(o),
+    );
+
+  /* ---------- 안개구름: 몬스터는 보이지 않고, 떠도는 구름에 닿아야 무엇이 있는지 알 수 있음 ---------- */
+  const cleared = () => ['m0', 'm1', 'm2'].filter((x) => S0.dead.includes(x)).length;
+  let hintT = 0;
+  const hint = (s) => {
+    if (now < hintT) return;
+    hintT = now + 4;
+    float(s, P.x, P.y - 84, '#f5dfa6', 13);
+  };
+  function drift(dt) {
+    const w = build(S0.scene);
+    for (const o of objs()) {
+      if (!o.fog || o.still) continue;
+      o.hu ??= o.u;
+      o.hv ??= o.v;
+      const d = Math.hypot(P.u - o.u, P.v - o.v),
+        see = d < 3.4 && now > (o.calm || 0);
+      if (see && !o.see) float('!', P.x, P.y - 78, '#ffb09a', 22);
+      o.see = see;
+      if (!see && (!(now < o.next) || Math.hypot(o.tu - o.u, o.tv - o.v) < 0.2)) {
+        o.next = now + 2 + Math.random() * 3;
+        o.tu = o.hu + (Math.random() - 0.5) * 7;
+        o.tv = o.hv + (Math.random() - 0.5) * 3.4;
+      }
+      const a = see ? P.u : o.tu,
+        b = see ? P.v : o.tv,
+        l = Math.hypot(a - o.u, b - o.v) || 1,
+        v = ((see ? 1.7 : 0.8) * dt) / l,
+        nu = o.u + (a - o.u) * v,
+        nv = o.v + (b - o.v) * v;
+      if (w.free(nu, nv)) [o.u, o.v] = [nu, nv];
+      else if (w.free(nu, o.v)) o.u = nu;
+      else if (w.free(o.u, nv)) o.v = nv;
+      else o.next = 0;
+    }
+  }
+  const calmFog = () => {
+    for (const o of SC[S0.scene].o)
+      if (o.fog) {
+        if (o.hu) [o.u, o.v] = [o.hu, o.hv];
+        o.calm = now + 2.5;
+      }
+  };
+  let puff;
+  function fogDraw(o) {
+    puff ??= ['#6d6288', '#3d3452'].map((c) =>
+      onto(64, 64, 2, () => {
+        halo(32, 32, 32, c + 'cc');
+        halo(32, 32, 20, c + '88');
+      }),
+    );
+    HSH(o.still ? 40 : 24, 0.35);
+    const k = o.still ? 1.8 : o.see ? 1.16 : 1,
+      t = now * (o.see ? 2.4 : 1);
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.4 + t * 0.55,
+        x = Math.cos(a) * (9 + (i % 4) * 5) * k,
+        y = -25 * k + Math.sin(a * 1.3) * (6 + (i % 3) * 5) * k + Math.sin(t + i) * 2,
+        z = (44 + (i % 3) * 9) * k;
+      g.globalAlpha = 0.8;
+      g.drawImage(puff[i % 2], x - z / 2, y - z / 2, z, z);
+    }
+    g.globalAlpha = 1;
+    for (let i = 0; i < 3; i++) {
+      const b = Math.max(0, Math.sin(now * 1.7 + i * 2.1));
+      halo(
+        Math.cos(now + i * 2) * 13,
+        -26 + Math.sin(now * 1.3 + i) * 9,
+        5,
+        b > 0.4 ? '#d9c8ff99' : '#d9c8ff22',
+      );
+    }
+  }
+  // 구름 속에 누가 몇 마리 있는지는 닿는 순간 정해짐. 처음 걷는 구름은 정해 둔 수, 다시 생긴 구름은 1~3마리
+  function ambush(o) {
+    if (o.still) return { id: 'giant', fog: o, foes: ['shroom', 'giant', 'shroom'] };
+    const again = S0.dead.includes(o.id),
+      [lo, hi] = again ? [1, 3] : o.fog,
+      n = lo + ((Math.random() * (hi - lo + 1)) | 0),
+      pool = ['slime', 'shroom', 'crab'].slice(0, Math.max(1, Math.min(3, S0.books)));
+    return { id: o.id, fog: o, again, foes: Array.from({ length: n }, () => pick(pool)) };
+  }
+  const burst = (x, y, cs, n = 22) => {
+    n = calm ? 6 : n;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU,
+        v = 40 + Math.random() * 130;
+      parts.push({
+        x,
+        y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v - 40,
+        l: 0.4 + Math.random() * 0.5,
+        r: 3 + Math.random() * 4,
+        c: pick(cs),
+      });
+    }
+  };
+  const float = (s, x, y, c = '#fff6e0', z = 16) => floats.push({ s, x, y, c, z, l: 1.3 });
+
+  /* ---------- 대화 장면, 아이콘, 작은 지도 ---------- */
+  const dim = document.createElement('canvas');
+  let speaker = '',
+    talking = false,
+    cast = [null, true],
+    slide = 0;
+  const moods = {};
+  function stage() {
+    const old = g;
+    g = $('stage').getContext('2d');
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.clearRect(0, 0, W, H);
+    if (mode === 'make') {
+      const ph = $('make').offsetHeight + 18,
+        av = H - ph,
+        z = Math.max(0.72, Math.min(av / 330, 1.2));
+      g.fillStyle = G(0, 0, 0, H, '#120a1000', '#120a10cc');
+      g.fillRect(0, 0, W, H);
+      at(W / 2 - 200 * z, W > 800 ? H / 2 - 300 : av - Math.min(av - 8, 430 * z), z, z, () =>
+        figure('me', { hair: S0.hair, house: S0.house, make: 1 }),
+      );
+      g = old;
+      return;
+    }
+    slide = Math.min(1, slide + 0.09);
+    const strip = $('talk').offsetHeight,
+      base = H - strip,
+      z = Math.min((base - 54) / 600, (W * 0.62) / 330, 1.12),
+      e = 1 - (1 - slide) ** 3;
+    g.fillStyle = G(0, 0, 0, H, '#120a1055', '#120a1022', '#120a10aa');
+    g.fillRect(0, 0, W, H);
+    const mid = W / 2,
+      off = Math.min(W * 0.255, 250 * z + 40);
+    const one = (who, o, x, flip, on) => {
+      const put = () => {
+        g.save();
+        g.scale(flip ? -z : z, z);
+        g.translate(-200, 0);
+        figure(who, { ...o, flip });
+        g.restore();
+      };
+      if (on) {
+        g.save();
+        g.translate(x, base - 575 * z);
+        put();
+        g.restore();
+        return;
+      }
+      const w = 460 * z,
+        h = 680 * z;
+      if (dim.width !== Math.ceil(w * DPR) || dim.height !== Math.ceil(h * DPR)) {
+        dim.width = Math.ceil(w * DPR);
+        dim.height = Math.ceil(h * DPR);
+      }
+      const main = g;
+      g = dim.getContext('2d');
+      g.setTransform(DPR, 0, 0, DPR, 0, 0);
+      g.clearRect(0, 0, w, h);
+      g.save();
+      g.translate(w / 2, 20 * z);
+      put();
+      g.restore();
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = '#1d152047';
+      g.fillRect(0, 0, w, h);
+      g.globalCompositeOperation = 'source-over';
+      g = main;
+      g.drawImage(dim, x - w / 2, base - 575 * z - 20 * z + 5, w, h);
+    };
+    const me = [
+        'me',
+        { hair: S0.hair, house: S0.house, mood: moods.me },
+        mid + off + (1 - e) * 60,
+        1,
+        speaker === S0.name,
+      ],
+      np = cast[0] && [cast[0], { mood: moods[cast[0]] }, mid - off - (1 - e) * 60, 0, speaker !== S0.name];
+    g.globalAlpha = e;
+    const order = speaker === S0.name ? [np, me] : [me, np];
+    for (const a of order) if (a) one(...a);
+    g = old;
+  }
+  const ICON = {
+    bag() {
+      S('M-12-12Q-12-28 0-28Q12-28 12-12', '', { lw: 5, line: DK });
+      st('#8a6244', 3, 'M-12-12Q-12-28 0-28Q12-28 12-12');
+      S('M-26-14H26L29 20Q29 28 20 28H-20Q-29 28-29 20Z', '#7a563c', {
+        lw: 1.6,
+        in() {
+          g.fillStyle = G(-28, 0, 28, 0, '#fff3d633', '#0000', '#1d101877');
+          g.fillRect(-32, -20, 64, 54);
+        },
+      });
+      S('M-28-14H28Q26 8 0 10Q-26 8-28-14Z', '#94694a', { lw: 1.6 });
+      S(rp(-5, 2, 10, 13, 2), '#c99a3c', { lw: 1.4 });
+    },
+    book() {
+      at(0, 2, 1.9, 1.9, () => {
+        S('M0-4Q-7-9-14-6V6Q-7 3 0 8Q7 3 14 6V-6Q7-9 0-4Z', '#efe3c4', {
+          lw: 0.9,
+          in() {
+            for (let k = 0; k < 3; k++)
+              st('#7a6a5899', 0.7, `M-11 ${-2 + k * 2.6}q4-2 9 1M2 ${-1 + k * 2.6}q4-3 9-1`);
+          },
+        });
+        st('#7a5236', 1, 'M0-4V8');
+      });
+    },
+    bar() {
+      S(rp(-28, -7, 56, 14, 2), '#7c3b38', {
+        lw: 1.6,
+        in() {
+          rr('#e0a07a66', -28, -7, 56, 4);
+        },
+      });
+    },
+    pair() {
+      for (const y of [-17, 5])
+        S(rp(-28, y, 56, 12, 2), '#7c3b38', {
+          lw: 1.6,
+          in() {
+            rr('#e0a07a66', -28, y, 56, 4);
+          },
+        });
+    },
+    comma() {
+      const a = IMG[FIELD.comma.f];
+      if (usable(a)) g.drawImage(a, 455, 55, 480, 400, -33, -28, 66, 55);
+    },
+    s0() {
+      st(DK, 6, 'M-22 22L12-12');
+      st('#cfc9d2', 3, 'M-22 22L12-12');
+      S('M27-27L3-17L17-3Z', '#8f4038', { lw: 1.6 });
+    },
+    s1() {
+      S('M-22-22Q0-28 22-22Q24 12 0 27Q-24 12-22-22Z', '#4a5f78', {
+        lw: 1.6,
+        in() {
+          F('#7d94a8', 'M-26-30H0V30H-26Z');
+        },
+      });
+      st('#c99a3c', 2, 'M0-22V22M-18-4H18');
+    },
+    s2() {
+      S('M0-27Q22-24 24-4Q20 22-8 22Q-26 16-22-4Q-10-4 0-27Z', '#56724a', {
+        lw: 1.6,
+        in() {
+          F('#8aa36c', 'M0-30Q-10-4-26-2V26Q0 10 0-30Z');
+        },
+      });
+      st('#e6e0b8', 1.6, 'M-12 15Q2 4 12-13');
+    },
+  };
+  function icon(c, k) {
+    const old = g;
+    g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, c.width, c.height);
+    const z = c.width / 70;
+    g.setTransform(z, 0, 0, z, c.width / 2, c.height / 2);
+    ICON[k]();
+    g = old;
+  }
+  let hudT = 0;
+  const mp = $('map').getContext('2d');
+  function hudArt() {
+    if (now - hudT < 0.1 || B) return;
+    hudT = now;
+    const old = g,
+      s = SC[S0.scene];
+    g = mp;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, 200, 132);
+    const mu = Math.max(...s.poly.map((p) => p[2])),
+      mv = Math.max(...s.poly.map((p) => p[3])),
+      k = Math.min(186 / (mu + mv), 118 / ((mu + mv) / 2)),
+      X = (u, v) => [7 + (u - v + mv) * k, 7 + ((u + v) * k) / 2];
+    const q = (a, c, l) => {
+      let d = '';
+      for (const [i, [u, v]] of [
+        [a[0], a[1]],
+        [a[2], a[1]],
+        [a[2], a[3]],
+        [a[0], a[3]],
+      ].entries()) {
+        const p = X(u, v);
+        d += (i ? 'L' : 'M') + p[0] + ' ' + p[1];
+      }
+      S(d + 'Z', c, { lw: l ? 1.4 : 0, line: '#d8ccb0aa' });
+    };
+    for (const a of s.poly) q(a, '#4a3f3acc', 1);
+    for (const a of s.poly) q(a, '#5e5148');
+    for (const p of build(S0.scene).ps)
+      if (p.w > 0.6 && !/bal|rail/.test(p.k))
+        q([p.u, p.v, p.u + p.w, p.v + p.d], p.k === 'steps' ? '#8f4a40' : '#2c2226');
+    for (const a of s.walk) if (a[2] - a[0] > 4) q(a, '#7a6a5a');
+    for (const o of objs())
+      if (mark(o.id)) {
+        const p = X(o.u, o.v);
+        star(p[0], p[1], 9 + Math.sin(now * 4), '#e0b04c', 1.2);
+      }
+    const p = X(P.u, P.v);
+    S(op(p[0], p[1], 5), '#d8574a', { lw: 1.6, line: '#fff' });
+    g = old;
+  }
+
+  /* ---------- 상태 표시, 대화 ---------- */
+  const GOAL = [
+    '매쓰로드 교장 선생님께 인사하기',
+    '오른쪽 복도의 루미 만나기',
+    '옛 서고에서 등호 조각 찾기',
+    '시계탑 꼭대기로 올라가기',
+    '모순에게서 남은 조각 되찾기',
+    '1화 끝! 루미와 연습하기',
+  ];
+  function hud() {
+    $('who').textContent = S0.name;
+    $('lvl').textContent = B ? `${Math.max(0, S0.hp)} / ${maxHp()}` : 'Lv.' + S0.rank;
+    $('hp').style.width = Math.max(0, (S0.hp / maxHp()) * 100) + '%';
+    $('quest').textContent =
+      S0.q === 2 && S0.scene === 'library' && S0.books && cleared() < 3
+        ? `안개구름 걷어 내기 ${cleared()} / 3`
+        : GOAL[S0.q === 3 && S0.scene === 'tower' ? 4 : S0.q];
+    $('quest2').textContent = offer()
+      ? '함께 퀘스트: 매쓰로드 교장과 이야기하기'
+      : S0.sq === 1
+        ? '함께 퀘스트: 옛 서고의 커다란 안개구름 찾기'
+        : S0.sq === 2
+          ? '함께 퀘스트: 중앙 홀로 돌아가기'
+          : '';
+    $('quest2').hidden = !!B;
+    $('quest').hidden = !!B;
+    $('gold').textContent = `금화 ${S0.gold.toLocaleString()}`;
+    $('gold').hidden = !!B;
+    document.body.classList.toggle('fighting', !!B);
+  }
+  let typing;
+  function say(...ls) {
+    busy = true;
+    const b = $('talk'),
+      n = b.querySelector('b'),
+      s = b.querySelector('span');
+    cast = [
+      ls.find((l) => l[0] !== S0.name)?.[0] || null,
+      ls.some((l) => l[0] === S0.name) || mode === 'play',
+    ];
+    for (const k in moods) delete moods[k];
+    slide = 0;
+    document.body.classList.add('talking');
+    return new Promise(async (done) => {
+      b.hidden = false;
+      $('stage').hidden = false;
+      for (const [who, line, md] of ls) {
+        speaker = who;
+        if (who !== S0.name) cast[0] = who;
+        moods[who === S0.name ? 'me' : who] = md || '';
+        n.textContent = who;
+        const txt = line.replaceAll('{이름}', S0.name);
+        let i = 0,
+          full = false;
+        const end = () => {
+          clearInterval(typing);
+          full = true;
+          talking = false;
+          b.querySelector('em').hidden = false;
+        };
+        s.textContent = '';
+        talking = true;
+        b.querySelector('em').hidden = true;
+        clearInterval(typing);
+        typing = setInterval(() => {
+          s.textContent = txt.slice(0, ++i);
+          if (i >= txt.length) end();
+        }, 24);
+        await new Promise((r) => {
+          b.onclick = () => {
+            sfx.tap();
+            if (!full) {
+              s.textContent = txt;
+              end();
+            } else r();
+          };
+        });
+      }
+      b.onclick = null;
+      b.hidden = true;
+      $('stage').hidden = true;
+      document.body.classList.remove('talking');
+      busy = false;
+      done();
+    });
+  }
+  function sheet(html, ok = '닫기') {
+    busy = true;
+    const d = $('sheet'),
+      b = d.querySelector('.in');
+    b.innerHTML = html + `<button class="btn go" id="shok">${ok}</button>`;
+    d.hidden = false;
+    b.scrollTop = 0;
+    return new Promise(
+      (r) =>
+        ($('shok').onclick = () => {
+          sfx.tap();
+          d.hidden = true;
+          busy = !!B;
+          r();
+        }),
+    );
+  }
+  const bookHTML = (t) => `<h3>${t.n}</h3><p>${T(t.mean)}</p><p>${T(t.ex)}</p>`;
+  const fade = async (f, hold = 60) => {
+    $('fade').style.opacity = 1;
+    await wait(calm ? 0 : 240);
+    f();
+    await wait(hold);
+    $('fade').style.opacity = 0;
+  };
+
+  /* ---------- 이야기 ---------- */
+  async function go(scene, u, v) {
+    busy = true;
+    sfx.tap();
+    await fade(() => {
+      S0.scene = scene;
+      calmFog();
+      P.u = S0.u = u;
+      P.v = S0.v2 = v;
+      place();
+      P.path = [];
+      P.want = null;
+      P.back = 0;
+      P.flip = 0;
+      P.snap = 1;
+      pet.u = u;
+      pet.v = v + 0.7;
+      build(scene);
+      regroup();
+    });
+    busy = false;
+    hud();
+    save();
+    caption(SC[scene].t);
+    if (S0.sq === 2 && scene === 'yard') walkEnd();
+  }
+  const facing = (o) => turn(o.u - P.u, o.v - P.v);
+  async function use(o) {
+    if (busy) return;
+    P.path = [];
+    busy = true;
+    facing(o);
+    const me = S0.name;
+    switch (o.id) {
+      case 'owl':
+        if (S0.q === 0) {
+          await say(
+            [
+              '매쓰로드 교장',
+              '어서 오게, {이름}! 별셈 마법학교의 주문은 모두 식에서 나온다네. 양쪽이 꼭 같을 때 비로소 주문이 완성되지.',
+              'smile',
+            ],
+            [
+              '매쓰로드 교장',
+              '그런데 어젯밤, 시계탑에 걸려 있던 커다란 등호가 사라졌네. 두 줄이 몽땅 말이야!',
+            ],
+            [me, '등호가 없으면 어떻게 되는데요?'],
+            ['매쓰로드 교장', '같은 것을 같다고 말할 수 없게 되지. 벌써 아이들 주문이 전부 헛돌고 있다네.'],
+            [
+              '매쓰로드 교장',
+              '마침 어젯밤 시계탑 근처에 있던 학생이 하나 있네. 이름이… 루미. 그래, 루미라고 하더군.',
+            ],
+            [me, '교장 선생님? 왜 그러세요?'],
+            [
+              '매쓰로드 교장',
+              '아무것도 아닐세. 오른쪽 복도의 기하 교실 앞에 있을 거야. 길을 잃으면 언제든 돌아오게.',
+            ],
+          );
+          S0.q = 1;
+        } else if (offer()) {
+          await say(
+            ['매쓰로드 교장', '마침 잘 왔네. 자네, 잠깐 이 늙은이와 산책하지 않겠나?', 'smile'],
+            [me, '산책이요?'],
+            [
+              '매쓰로드 교장',
+              '옛 서고에 루트 버섯이 하나 있는데, 뿌리가 너무 자라 책장을 밀어내고 있다네. 혼자 가기엔 심심해서 말이야.',
+            ],
+            ['에르미', '교장 선생님이랑 같이 싸운다고? 우와…!'],
+          );
+          const c = await choose(
+            '<h2>스승의 산책</h2><p>매쓰로드 교장과 함께 옛 서고의 <b>거대 루트 버섯</b>을 물리쳐요.</p><p>문제를 맞히면 교장 선생님이 이어서 공격하고, 틀리면 막아 줘요. 세 번 연속 맞히면 필살기 <b>Q.E.D.</b>가 나가요.</p><p class="purse">보상: 금화 100, 브론즈 휘장 1개</p>',
+            [
+              ['함께 가기', 1],
+              ['나중에 하기', 0],
+            ],
+          );
+          if (+c) {
+            [ally.u, ally.v] = [o.u, o.v];
+            ally.trail = [];
+            S0.sq = 1;
+            build(S0.scene);
+            sfx.up();
+            caption('스승의 산책');
+          }
+        } else
+          await say([
+            '매쓰로드 교장',
+            S0.q < 5
+              ? '서두르지 말게. 문제를 틀렸다면, 어떤 말의 뜻을 놓쳤는지부터 돌아보면 된다네.'
+              : '훌륭했네, {이름}. 뜻을 아는 마법사는 쉽게 길을 잃지 않지.',
+            'smile',
+          ]);
+        break;
+      case 'lumi':
+        if (S0.q === 0) await say(['루미', '{이름}! 교장 선생님이 너를 찾으셨어. 먼저 다녀와.']);
+        else if (S0.q === 1) {
+          await say(
+            [
+              '루미',
+              '{이름}, 왔구나! 검은 망토가 등호를 둘로 쪼개서, 한 줄은 옛 서고에 떨어뜨리고 갔어.',
+              'sad',
+            ],
+            [
+              '루미',
+              '등호(等號)가 무슨 뜻인지 알아? 같을 등(等)에, 기호를 뜻하는 호(號)야. 뜻을 알면 잊어버리지 않더라.',
+            ],
+            [
+              '루미',
+              '서고에는 뜻 책이 숨어 있어. 읽으면 새 주문을 쓸 수 있을 거야. 이 아이도 데려가! 이상하게 나를 졸졸 따라다니더라.',
+              'smile',
+            ],
+            [me, '너는 이 학교를 잘 아는구나. 언제부터 다녔어?'],
+            ['루미', '나? 음… 언제부터 여기 있었더라? 헤헤, 이상하네. 생각이 잘 안 나.'],
+            [
+              '에르미',
+              '…안녕, 나는 에르미! 헷갈릴 때 부르면 틀린 보기 두 개를 지워 줄게. 전투마다 한 번씩이야!',
+            ],
+          );
+          S0.q = 2;
+          sfx.up();
+          pet.u = o.u;
+          pet.v = o.v;
+          burst(o.x, o.y - 40, ['#fff0a8', '#f7a3c0', '#b394d2']);
+        } else if (S0.q < 5)
+          await say([
+            '루미',
+            S0.q === 2
+              ? '옛 서고는 중앙 홀 왼쪽 벽, 푸른 문이야. 조심해!'
+              : '한 줄을 찾았구나! 이제 중앙 계단 위 붉은 문, 시계탑이야.',
+          ]);
+        else {
+          await say(['루미', '같이 연습할래? 문제는 매번 새로 나와!', 'smile']);
+          busy = false;
+          return fight({ id: 'spar', gold: 4, mob: pick(['slime', 'shroom', 'crab']) });
+        }
+        break;
+      case 'shop':
+        busy = false;
+        return shop();
+      case 'arena':
+        busy = false;
+        if (walking())
+          return say(['매쓰로드 교장', '전투장에 내가 들어가면 반칙이지. 산책부터 마치세.', 'smile']);
+        if (!S0.books)
+          return say([me, '전투장이야. 아직 쓸 수 있는 주문이 없어. 옛 서고에서 뜻 책을 먼저 읽고 오자.']);
+        return arena();
+      case 'well':
+        S0.hp = maxHp();
+        sfx.up();
+        burst(o.x, o.y - 50, ['#d8f3f4', '#6cc3cf', '#fff']);
+        float('체력 가득!', P.x, P.y - 74, '#d8f3f4');
+        hud();
+        await wait(450);
+        break;
+      case 'toLib':
+        if (S0.q < 2) await say([me, '문이 잠겨 있어. 먼저 다른 사람들 이야기를 들어 보자.']);
+        else return go('library', ...SC.library.spawn);
+        break;
+      case 'toTow':
+        if (S0.q < 3) await say([me, '문에 가로줄 모양의 홈이 하나 있어. 등호 조각을 찾아야 열리나 봐.']);
+        else if (walking())
+          await say(['매쓰로드 교장', '시계탑은 자네 몫일세. 그 전에 나와 서고부터 다녀오세.']);
+        else return go('tower', ...SC.tower.spawn);
+        break;
+      case 'out':
+        return S0.scene === 'library' ? go('yard', 1.7, 5.35) : go('yard', 7, 1.3);
+      case 'chest':
+        if (cleared() < 3) {
+          hintT = 0;
+          hint(`안개가 상자를 붙들고 있어요. 안개구름 ${3 - cleared()}개를 더 걷어 내세요`);
+          break;
+        }
+        S0.dead.push('chest');
+        sfx.up();
+        burst(o.x, o.y - 30, ['#ffe08a', '#fff6e0', '#b394d2'], 34);
+        await say(
+          [me, '찾았다! 등호의 첫 번째 줄이야.', 'smile'],
+          ['에르미', '잘했어! 그런데 한 줄만 있으니까 빼기처럼 보여. 나머지 한 줄은 시계탑에 있을 거야!'],
+        );
+        S0.q = 3;
+        break;
+      default:
+        if (o.id.startsWith('book')) {
+          const i = +o.id[4],
+            t = TOPICS[S0.lv][i],
+            r = ROLE[i];
+          sfx.up();
+          await sheet(
+            `<h2>뜻 책을 펼쳤어요</h2>${bookHTML(t)}<hr><p>새 주문 <b>${t.n} ${r.n}</b>를 배웠어요. ${r.d}.</p>`,
+            '주문 익히기',
+          );
+          S0.books = Math.max(S0.books, i + 1);
+          S0.dead.push(o.id);
+          burst(o.x, o.y - 60, ['#fff0a8', '#f7a3c0', '#b394d2'], 24);
+        }
+    }
+    busy = false;
+    hud();
+    save();
+  }
+
+  /* ---------- 전투 (규칙은 이전 판과 같음) ---------- */
+  const up = (n) => P.y - n,
+    ex = () => P.x + B.gap + B.now.dx,
+    ey = (n) => P.y + B.now.dy - n,
+    show = (on) => ($('fightp').hidden = !on);
+  async function fight(o) {
+    if (busy || B) return;
+    busy = true;
+    P.path = [];
+    // 여럿이면 하나하나는 약해지고, 모두 합치면 한 마리보다 조금 셈
+    const ks = o.foes || [o.mob],
+      cut = RULE.crowd[ks.length - 1];
+    if (o.mob === 'boss' && !o.ar && !S0.met) {
+      await say(
+        ['모순', '같으면서 같지 않은 것. 참이면서 거짓인 것. 그게 바로 나, 모순이다.'],
+        [
+          '에르미',
+          '모순(矛盾)은 창 모, 방패 순! 뭐든 뚫는 창과 뭐든 막는 방패는 함께 있을 수 없다는 이야기에서 나온 말이야!',
+        ],
+        [S0.name, '둘 다 참일 수는 없어. 등호를 돌려줘! 루미도 네가 등호를 쪼개는 걸 봤대.', 'brave'],
+        ['모순', '…루미. 그 아이가, 무사히 있단 말이냐.'],
+        ['모순', '아니, 됐다. 그렇다면 더더욱 돌려줄 수 없다. 덤벼라!', 'mad'],
+      );
+      S0.met = 1;
+    }
+    busy = true;
+    save();
+    // 닿는 소리 → 필드 음악이 멎고 → 검은 화면 → 전투 음악이 처음부터 크게
+    setTune('none');
+    if (!Music.sting('encounter', S0.sv / 8)) sfx.hit();
+    shake = 5;
+    burst(P.x, P.y - 40, ['#fff0a8', '#fff', '#b394d2'], 30);
+    await wait(720);
+    $('fade').classList.add('dark');
+    await fade(() => {
+      const gap = Math.min((W / sBase) * 0.42, 190);
+      B = {
+        o,
+        gap,
+        foes: ks.map((k, i) => {
+          const m = o.m || MOB[k],
+            hp = Math.round((m.hp + (o.id === 'spar' ? S0.rank * 8 : o.again ? S0.rank * 5 : 0)) * cut),
+            [dx, dy] = SPOT[ks.length - 1][i];
+          return { k, m, hp, max: hp, at: m.at * cut, dx, dy, kick: 0, flash: 0 };
+        }),
+        ally: o.id === 'spar' ? 'lumi' : walking() && o.fog ? 'orr' : null,
+        took: 0,
+        qed: 0,
+        pet: 1,
+        shield: WEAPON[S0.wp].shield || 0,
+        run: 0,
+        bad: 0,
+        charge: 0,
+        lastSp: -1,
+        rep: 0,
+        turn: 0,
+        hist: [],
+      };
+      B.now = B.foes.find((f) => f.k === 'giant') || B.foes[0];
+      ally.cast = 0;
+      const [a, b] = SC[S0.scene].bs,
+        d = gap / 4 / C;
+      P.u = a - d;
+      P.v = b + d;
+      P.back = 0;
+      P.flip = 0;
+      place();
+      P.snap = 1;
+      setTune(null);
+    }, 380);
+    $('fade').classList.remove('dark');
+    $('foe').hidden = false;
+    foeBar();
+    hud();
+    float(
+      ks.length > 1
+        ? `몬스터 ${ks.length}마리가 튀어나왔다!`
+        : B.now.m.n + (o.mob === 'boss' ? '이 막아섰다!' : ' 등장!'),
+      P.x + B.gap / 2,
+      up(112),
+      '#f5dfa6',
+      17,
+    );
+    await wait(750);
+    if (S0.books > 1 && !S0.tip) {
+      S0.tip = 1;
+      await say(
+        ['에르미', '잠깐! 같은 주문을 연달아 쓰면 힘이 빠져. 번갈아 써야 해.'],
+        ['에르미', '상대가 힘을 모으면 센 공격이 온다는 뜻이야. 그럴 땐 감싸기로 막아!'],
+      );
+      busy = true;
+    }
+    if (ks.length > 1 && !S0.tip2) {
+      S0.tip2 = 1;
+      await say(
+        ['에르미', '한꺼번에 나왔어! 노릴 상대는 눌러서 고를 수 있어. 수를 줄이면 받는 피해도 줄어.'],
+        ['에르미', '서로 다른 주문 세 개를 이으면 모두에게 맞아!'],
+      );
+      busy = true;
+    }
+    if (o.id === 'giant')
+      await say(
+        [
+          '매쓰로드 교장',
+          '이 녀석의 뿌리가 서고 바닥을 다 헤집어 놓았다네. 제곱해도 끝이 보이지 않는 뿌리지.',
+        ],
+        [S0.name, '저렇게 큰 걸 어떻게 이겨요?'],
+        [
+          '매쓰로드 교장',
+          '자네가 바르게 맞히면 내가 뒤를 잇겠네. 세 번 이어서 맞히면… 증명을 끝내 주지.',
+          'smile',
+        ],
+      );
+    busy = true;
+    menuSp();
+  }
+  const alive = () => B.foes.filter((f) => f.hp > 0);
+  const foeBar = () => {
+    $('fn').textContent = B.now.m.n + (alive().length > 1 ? ` 외 ${alive().length - 1}마리` : '');
+    $('fh').style.width = Math.max(0, (B.now.hp / B.now.max) * 100) + '%';
+  };
+  const aim = (f) => {
+    if (f.hp <= 0 || f === B.now) return;
+    B.now = f;
+    sfx.tap();
+    foeBar();
+    if ($('spells')) menuSp();
+  };
+  function menuSp() {
+    const f = $('fight');
+    show(1);
+    const ts = TOPICS[S0.lv];
+    const who = alive();
+    f.innerHTML = `${B.ally === 'orr' ? `<p class="aid">매쓰로드의 증명 ${'◆'.repeat(Math.min(3, B.run))}${'◇'.repeat(Math.max(0, 3 - B.run))} 세 번 연속 맞히면 Q.E.D.</p>` : ''}${who.length > 1 ? `<div class="row" id="aim">${who.map((x, i) => `<button class="btn" data-aim="${i}" aria-pressed="${x === B.now}">${x.m.n}</button>`).join('')}</div>` : ''}<h3>${B.mad ? '모순이 방금 쓴 주문을 막고 있어요' : '어떤 주문을 쓸까요?'}</h3>${
+      heavy()
+        ? '<p class="warn">상대가 힘을 모으고 있어요! 이번 공격은 아주 세요.</p>'
+        : S0.books > 2 && B.hist.length === 2
+          ? `<p class="aid">다른 주문을 하나 더 이으면 ${who.length > 1 ? '모두에게 맞고 ' : ''}위력 1.5배!</p>`
+          : ''
+    }<div id="spells">${ts
+      .slice(0, S0.books)
+      .map(
+        (t, i) =>
+          `<button class="btn" data-i="${i}" ${B.mad && S0.books > 1 && i === B.lastSp ? 'disabled' : ''}><canvas width="80" height="80"></canvas>${t.n} ${ROLE[i].n}<small>${again(i) ? '연달아 써서 약해졌어요' : ROLE[i].d}</small><i>${Math.round(power(i) * RULE.again[again(i)])}</i></button>`,
+      )
+      .join('')}</div>`;
+    f.scrollTop = 0;
+    f.querySelectorAll('[data-aim]').forEach((b) => (b.onclick = () => aim(who[b.dataset.aim])));
+    f.querySelectorAll('[data-i]').forEach((b) => {
+      icon(b.firstChild, 's' + b.dataset.i);
+      b.onclick = () => {
+        sfx.tap();
+        ask(+b.dataset.i);
+      };
+    });
+  }
+  // 이 주문을 지금 또 쓰면 몇 번째 되풀이인지
+  const again = (i) => (S0.books > 1 && i === B.lastSp ? Math.min(2, B.rep + 1) : 0);
+  const heavy = () => B.turn % 3 === 2;
+  const power = (i) => ROLE[i].p + S0.rank * 2 + WEAPON[S0.wp].p;
+  // 전투에서 누르는 펫 도움
+  const helper = () => {
+    if (S0.q < 2) return '';
+    const s = { comma: '에르미 부르기 (보기 두 개 지우기)', radix: '라딕스 부르기 (답을 가린 풀이 보기)' }[
+      S0.pt
+    ];
+    if (s) return B.pet ? `<button class="btn" id="pet">${s}</button>` : '';
+    if (S0.pt === 'delta') return B.pet ? '<p class="aid">델타가 한 번 다시 고르게 해 줘요</p>' : '';
+    if (S0.pt === 'sig') return `<p class="aid">시그가 모은 힘 ${B.charge} / 3</p>`;
+    return '';
+  };
+  // 풀이에서 정답을 네모로 가림
+  const veil = (q) => {
+    const e = q.a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return q.ex.replace(new RegExp(`(^|[^\\d.])${e}(?![\\d.])`, 'g'), '$1□');
+  };
+  function ask(i) {
+    const t = TOPICS[S0.lv][i];
+    let q;
+    do q = t.g();
+    while (q.o.length < 4 || q.q === B.prev);
+    B.prev = q.q;
+    B.rep = again(i);
+    B.lastSp = i;
+    const f = $('fight'),
+      t0 = performance.now(),
+      lim = S0.pt === 'pi' && S0.q >= 2 ? 45000 : 30000;
+    f.innerHTML = `<div id="glow" title="빛이 남아 있을 때 맞히면 1.25배"><i></i></div><p id="q">${T(q.q)}</p><div id="opts">${q.o.map((o, k) => `<button class="btn" data-k="${k}">${optHTML(o)}</button>`).join('')}</div>${helper()}<div id="fb"></div>`;
+    f.scrollTop = 0;
+    const bar = f.querySelector('#glow i'),
+      iv = setInterval(() => {
+        const r = 1 - (performance.now() - t0) / lim;
+        bar.style.width = Math.max(0, r * 100) + '%';
+        if (r <= 0) clearInterval(iv);
+      }, 100);
+    const bs = [...f.querySelectorAll('[data-k]')];
+    if ($('pet'))
+      $('pet').onclick = () => {
+        B.pet = 0;
+        $('pet').remove();
+        sfx.up();
+        if (S0.pt === 'radix') {
+          $('fb').innerHTML = `<p><b>라딕스의 풀이</b><br>${T(veil(q))}</p>`;
+          f.scrollTop = f.scrollHeight;
+          return;
+        }
+        shuf(bs.filter((b) => q.o[b.dataset.k] !== q.a))
+          .slice(0, 2)
+          .forEach((b) => {
+            b.disabled = true;
+            b.style.opacity = 0.25;
+          });
+      };
+    bs.forEach(
+      (b) =>
+        (b.onclick = () => {
+          if (q.o[b.dataset.k] !== q.a && B.pet && S0.pt === 'delta' && S0.q >= 2) {
+            B.pet = 0;
+            sfx.no();
+            b.disabled = true;
+            b.classList.add('no');
+            const aid = f.querySelector('.aid');
+            if (aid) aid.textContent = '델타가 막아 줬어요. 한 번 더 골라 보세요!';
+            return;
+          }
+          clearInterval(iv);
+          const ok = q.o[b.dataset.k] === q.a,
+            fast = performance.now() - t0 < lim;
+          bs.forEach((x) => {
+            const r = q.o[x.dataset.k] === q.a;
+            x.disabled = true;
+            x.style.filter = r || x === b ? 'none' : '';
+            if (r) x.classList.add('ok');
+          });
+          if (!ok) b.classList.add('no');
+          $('pet')?.remove();
+          ok ? right(i, fast) : wrong(i, q, q.o[b.dataset.k]);
+        }),
+    );
+  }
+  async function right(i, fast) {
+    S0.ok++;
+    S0.run++;
+    B.run++;
+    S0.best = Math.max(S0.best, S0.run);
+    sfx.ok();
+    const r = ROLE[i];
+    P.cast = 0.9;
+    await wait(420);
+    show(0);
+    // 서로 다른 주문을 이어 맞히면 세 번째에 연계
+    B.hist = B.hist.includes(i) ? [i] : [...B.hist, i];
+    const link = B.hist.length === 3;
+    if (link) B.hist = [];
+    let d = power(i) * RULE.again[B.rep] * (0.92 + Math.random() * 0.16);
+    if (link) d *= RULE.chain;
+    if (fast) d *= RULE.fast;
+    if (S0.house === 0) d *= 1 + 0.1 * Math.min(3, B.run - 1);
+    let burstUp = 0;
+    if (S0.pt === 'sig' && S0.q >= 2 && ++B.charge >= 3) {
+      B.charge = 0;
+      d *= 2.5;
+      burstUp = 1;
+    }
+    d = Math.round(d);
+    const sy = ['+', '−', '×', '÷', '=', '√', 'π'];
+    for (let k = 0; k < (calm ? 2 : 7); k++)
+      setTimeout(
+        () =>
+          B &&
+          parts.push({
+            x: P.x + 14,
+            y: up(28 + Math.random() * 12),
+            vx: B.gap * 2.1,
+            vy: -34 + Math.random() * 50,
+            g: 30,
+            l: 0.46,
+            r: 12 + Math.random() * 6,
+            c: pick(['#fff0a8', '#ffd0dc', '#d8f3f4']),
+            t: pick(sy),
+          }),
+        k * 45,
+      );
+    await wait(560);
+    const hurt = (f, n) => {
+      f.hp -= n;
+      f.flash = 0.3;
+      f.kick = 16;
+      burst(P.x + B.gap + f.dx, P.y + f.dy - 24, [r.c, '#fff0a8', '#fff'], 14);
+    };
+    if (link)
+      for (const f of alive())
+        if (f !== B.now) {
+          const e = Math.round(d * 0.6);
+          hurt(f, e);
+          float(e, P.x + B.gap + f.dx, P.y + f.dy - 60, '#fff0a8', 15);
+        }
+    hurt(B.now, d);
+    shake = 9;
+    sfx.hit();
+    foeBar();
+    float(
+      (burstUp ? '모은 힘! ' : link ? '세 주문 연계! ' : fast ? '빛나는 일격 ' : '') + d,
+      ex() - (fast ? 14 : 0),
+      ey(72),
+      '#fff0a8',
+      fast ? 18 : 16,
+    );
+    const wp = WEAPON[S0.wp];
+    if (wp.twice && B.now.hp > 0 && Math.random() < wp.twice) {
+      await wait(380);
+      const e = Math.round(d * 0.6);
+      hurt(B.now, e);
+      sfx.hit();
+      foeBar();
+      float('한 번 더! ' + e, ex(), ey(90), '#d8f3f4', 16);
+    }
+    let h = wp.heal || 0;
+    if (i === 1) {
+      B.shield = 1;
+      float('보호막', P.x, up(88), '#d8f3f4', 14);
+    }
+    if (i === 2) h += 14;
+    if (S0.house === 2) h += 4;
+    if (h) {
+      S0.hp = Math.min(maxHp(), S0.hp + h);
+      float('+' + h, P.x, up(76), '#c9f0b0', 15);
+    }
+    hud();
+    await wait(800);
+    if (B.ally && alive().length) await allyTurn();
+    if (!alive().length) return winB();
+    if (B.now.hp <= 0) {
+      B.now = alive()[0];
+      foeBar();
+    }
+    if (B.o.ar && B.o.mob === 'boss' && !B.mad && B.now.hp < B.now.max / 2) {
+      B.mad = 1;
+      shake = 16;
+      sfx.no();
+      float('방금 쓴 주문은 막는다!', ex() - 20, ey(140), '#ffb09a', 15);
+      await wait(700);
+    } else if (B.o.mob === 'boss' && !B.mad && B.now.hp < B.now.max / 2) {
+      B.mad = 1;
+      shake = 16;
+      sfx.no();
+      await say(
+        ['모순', '같은 수법이 두 번 통할 것 같으냐! 방금 쓴 주문은 방패로 막아 주마.', 'mad'],
+        ['에르미', '이제 같은 주문을 연달아 쓸 수 없어. 번갈아 써야 해!'],
+      );
+      busy = true;
+    }
+    await hitMe(0.5);
+    if (S0.hp <= 0) return lose();
+    menuSp();
+  }
+  function wrong(i, q, mine) {
+    S0.no++;
+    B.bad++;
+    S0.run = 0;
+    B.run = 0;
+    B.hist = [];
+    sfx.no();
+    S0.wrong = [{ t: TOPICS[S0.lv][i].n, q: q.q, a: q.a, m: mine, ex: q.ex }, ...S0.wrong].slice(0, 30);
+    save();
+    $('fb').innerHTML =
+      `<p><b>주문이 흩어졌어요</b><br>${T(q.ex)}</p><button class="btn go">확인했어요</button>`;
+    const f = $('fight');
+    f.scrollTop = f.scrollHeight;
+    $('fb').lastChild.onclick = async () => {
+      show(0);
+      await hitMe(1);
+      if (S0.hp <= 0) return lose();
+      menuSp();
+    };
+  }
+  async function hitMe(k) {
+    const big = heavy();
+    B.turn++;
+    const guard = B.ally === 'orr' && k === 1; // 틀렸을 때는 매쓰로드가 막아 줌
+    if (guard) ally.cast = 1.1;
+    for (const f of alive()) {
+      f.kick = big ? -70 : -48;
+      await wait(B.foes.length > 1 ? 130 : 200);
+    }
+    let d = alive().reduce((s, f) => s + f.at, 0) * k * (B.mad ? 1.2 : 1) * (big ? RULE.heavy : 1);
+    if (guard) {
+      float('항등의 방패, 피해 0', P.x + 20, up(112), '#d8f3f4', 16);
+      burst(P.x + 16, up(30), ['#d8f3f4', '#fff', '#f5dfa6'], 20);
+      sfx.tap();
+      return wait(900);
+    }
+    if (B.ally === 'lumi' && k === 1) d *= 0.5;
+    if (S0.house === 1) d *= 0.75;
+    if (S0.pt === 'pi' && S0.q >= 2) d *= 0.85;
+    if (B.shield) {
+      d *= 0.3;
+      B.shield = 0;
+    }
+    d = Math.max(1, Math.round(d));
+    S0.hp -= d;
+    B.took += d;
+    P.hurt = 0.45;
+    P.hop = -12;
+    shake = 7;
+    sfx.hit();
+    burst(P.x, up(24), ['#f09a88', '#fff6e0'], 8);
+    float((big ? '센 공격! -' : '-') + d, P.x, up(72), '#ffb09a', big ? 18 : 16);
+    hud();
+    await wait(750);
+  }
+  async function endB() {
+    await fade(() => {
+      B = null;
+      calmFog();
+      if (tune === 'none') tune = null;
+      P.u = S0.u;
+      P.v = S0.v2;
+      place();
+      P.snap = 1;
+      regroup();
+      $('foe').hidden = true;
+      show(0);
+    });
+    busy = false;
+    hud();
+    save();
+  }
+  async function winB() {
+    const o = B.o,
+      cut = [1, 0.7, 0.6][B.foes.length - 1] * (o.again ? 0.5 : 1),
+      sum = (k) => Math.max(1, Math.round(B.foes.reduce((s, f) => s + (f.m[k] || 0), 0) * cut)),
+      xp = sum('xp');
+    B.gone = 1;
+    burst(ex(), ey(28), ['#fff0a8', '#f7a3c0', '#6cc3cf', '#fff6e0'], 44);
+    show(0);
+    setTune('none');
+    if (!Music.sting('victory', S0.sv / 7)) sfx.up();
+    $('win').hidden = false;
+    S0.xp += xp;
+    await wait(700);
+    const coin = o.ar ? 0 : (o.gold ?? sum('gold'));
+    S0.gold += coin;
+    if (o.ar) o.ar.clean = !B.bad;
+    float(`경험치 +${xp}${coin ? `   금화 +${coin}` : ''}`, P.x + B.gap / 2, up(92), '#f5dfa6', 16);
+    await wait(2300);
+    $('win').hidden = true;
+    if (o.fog) o.fog.back = now + 25;
+    if (o.id !== 'spar' && !o.ar && !S0.dead.includes(o.id)) S0.dead.push(o.id);
+    if (o.id === 'giant') S0.sq = 2;
+    if (!o.ar) S0.hp = Math.min(maxHp(), S0.hp + Math.ceil(maxHp() * RULE.rest));
+    while (S0.xp >= S0.rank * 30) {
+      S0.xp -= S0.rank * 30;
+      S0.rank++;
+      S0.hp = maxHp();
+      float(`${S0.rank}레벨이 됐어요!`, P.x + B.gap / 2, up(108), '#f5dfa6', 18);
+      burst(P.x, up(34), ['#ffe08a', '#fff'], 26);
+      hud();
+      sfx.up();
+      await wait(1000);
+    }
+    if (o.mob === 'boss' && !o.ar) tune = 'ending'; // 그 밖에는 endB에서 장소 음악으로 돌아감
+    await endB();
+    if (o.ar) return o.done(true);
+    if (o.mob === 'boss') finale();
+    if (o.id === 'giant') afterGiant();
+  }
+  async function lose() {
+    const o = B.o;
+    show(0);
+    S0.hp = 0;
+    hud();
+    await wait(300);
+    if (o.ar) {
+      sfx.no();
+      await wait(500);
+      S0.hp = maxHp();
+      await endB();
+      return o.done(false);
+    }
+    await say(['에르미', '휴, 내가 붙잡았어. 괜찮아, 쉬고 다시 가자. 틀린 문제는 가방 속 오답노트에 있어.']);
+    S0.hp = maxHp();
+    const [a, b] = SC[S0.scene].spawn;
+    S0.u = a;
+    S0.v2 = b;
+    endB();
+  }
+  async function afterGiant() {
+    await say(
+      [S0.name, '한 번에… 사라졌어. 저게 교장 선생님의 힘이구나.', 'brave'],
+      ['에르미', '…저 주문, 어디서 본 것 같은데. 아니, 아무것도 아니야.'],
+      [
+        '매쓰로드 교장',
+        'Q.E.D.는 라틴어로 "이것이 보이려던 것이었다"는 말의 머리글자라네. 증명이 끝났을 때 쓰지.',
+      ],
+      [
+        '매쓰로드 교장',
+        '힘이 세서 이긴 것이 아닐세. 자네가 세 번을 바르게 이어 준 덕에 끝맺을 수 있었던 게야.',
+        'smile',
+      ],
+      ['매쓰로드 교장', '자, 돌아가세. 오랜만에 걸었더니… 콜록, 콜록.'],
+      [S0.name, '교장 선생님, 괜찮으세요? 손수건에 검은 점이….'],
+      ['매쓰로드 교장', '잉크일세. 아까 책상에서 묻은 모양이야. 신경 쓰지 말게.'],
+    );
+    busy = false;
+    hud();
+    save();
+  }
+  async function walkEnd() {
+    ally.back = 0;
+    await say(
+      ['매쓰로드 교장', '다 왔군. 함께 걸어 주어 고맙네, {이름}.', 'smile'],
+      ['매쓰로드 교장', '이건 스승이 주는 심부름값일세. 전투장에서도 통할 휘장도 하나 넣었네.'],
+    );
+    S0.sq = 3;
+    S0.gold += 100;
+    S0.em[0]++;
+    sfx.up();
+    save();
+    hud();
+    await sheet(
+      '<h2>스승의 산책 완료</h2><p>매쓰로드 교장과 함께 거대 루트 버섯을 물리쳤어요.</p><p class="purse">금화 100, 브론즈 휘장 1개를 받았어요.</p>',
+      '고맙습니다',
+    );
+    busy = false;
+    build(S0.scene);
+    hud();
+  }
+  async function finale() {
+    S0.q = 5;
+    hud();
+    shake = 12;
+    burst(P.x, P.y - 60, ['#b394d2', '#fff0a8'], 50);
+    sfx.up();
+    save();
+    tune = 'ending';
+    await say(
+      ['모순', '등호가… 이어진다. 같은 것은, 같을 수밖에 없는 건가…'],
+      ['모순', '너는 무엇을 닫았는지 모르고 있다. 사라진 건, 등호가 처음이 아니다.'],
+      ['에르미', '두 줄이 나란해졌어! 길이도 같고, 영원히 만나지 않는 두 줄. 이보다 더 같은 건 없지!'],
+      ['매쓰로드 교장', '장하네, {이름}! 뜻을 알고 쓴 주문이 온 학교를 살렸어.', 'smile'],
+      ['루미', '정말 고마워! …어? 방금 내 손끝이 잠깐 투명해 보였는데. 기분 탓이겠지?'],
+      ['루미', '그런데 저기 봐. 호수 위에 입을 크게 벌린 이상한 기호가 떠올랐어…'],
+    );
+    await report();
+    tune = null;
+    go('yard', 16.9, 2.6);
+  }
+  async function report() {
+    const n = S0.ok + S0.no;
+    await sheet(
+      `<h2>1화 끝</h2><p>${esc(S0.name)} 마법사가 사라진 등호를 되찾았어요.</p><div class="stat"><div><b>${n ? Math.round((S0.ok / n) * 100) : 0}%</b>정답률</div><div><b>${S0.ok}</b>맞힌 문제</div><div><b>${S0.best}</b>최고 연속 정답</div></div><hr><h3>다음 이야기</h3><p>2화. 부등호의 입은 왜 큰 쪽으로 벌어질까?</p>`,
+      '중앙 홀로 돌아가기',
+    );
+  }
+
+  /* ---------- 전투장: 세 상대를 잇따라 이김. 이길수록 상금이 커지지만 지면 절반만 남음 ---------- */
+  // 고르는 창. html 안의 [data-r]과 아래 버튼 bs = [[이름, 값]] 중 누른 것의 값을 돌려줌
+  const choose = (html, bs = [], wire) => {
+    busy = true;
+    const d = $('sheet'),
+      b = d.querySelector('.in');
+    b.innerHTML =
+      html +
+      bs.map(([n, v], i) => `<button class="btn ${i ? 'sub' : 'go'}" data-r="${v}">${n}</button>`).join('');
+    d.hidden = false;
+    b.scrollTop = 0;
+    return new Promise((r) => {
+      b.querySelectorAll('[data-r]').forEach(
+        (x) =>
+          (x.onclick = () => {
+            sfx.tap();
+            d.hidden = true;
+            busy = false;
+            r(x.dataset.r);
+          }),
+      );
+      wire?.(b);
+    });
+  };
+  const num = (n) => n.toLocaleString(),
+    badge = ([t, n]) => `${ARENA[t].n} 휘장 ${n}개`,
+    purse = () => `<p class="purse">가진 금화 <b>${num(S0.gold)}</b></p>`,
+    prize = (a, r) => Math.round(a.gold * STEP[r]);
+  async function arena() {
+    const why = (a, i) =>
+      i > S0.clr
+        ? `${ARENA[i - 1].n} 우승 필요`
+        : S0.rank < a.lv
+          ? `레벨 ${a.lv} 필요`
+          : i === 4 && S0.q < 5
+            ? '1화를 끝내면 열려요'
+            : S0.gold < a.fee
+              ? '참가비 부족'
+              : '';
+    const t = await choose(
+      `<h2>전투장</h2><p>세 상대를 잇따라 이기면 우승이에요. 도중에는 체력이 회복되지 않아요. 중간에 멈추면 모은 상금을 모두 받고, 지면 절반만 받아요.</p>${purse()}<div class="goods">${ARENA.map(
+        (a, i) => {
+          const no = why(a, i);
+          return `<div class="${no ? 'off' : ''}"><p><b>${a.n}</b><br>우승 상금 ${STEP.reduce((s, _, r) => s + prize(a, r), 0)}, 참가비 ${a.fee || '없음'}<br>가진 휘장 ${S0.em[i]}개</p><button class="btn" data-r="${i}" ${no ? 'disabled' : ''}>${no || '도전하기'}</button></div>`;
+        },
+      ).join('')}</div>`,
+      [['나가기', -1]],
+    );
+    if (+t < 0) return hud();
+    const a = ARENA[+t];
+    S0.gold -= a.fee;
+    S0.hp = maxHp();
+    save();
+    hud();
+    let pot = 0,
+      last = '';
+    for (let r = 0; r < 3; r++) {
+      const end = r === 2,
+        k = end && +t === 4 ? 'boss' : pick(['slime', 'shroom', 'crab'].filter((x) => x !== last)),
+        b = MOB[k],
+        ar = {};
+      last = k;
+      const [base, hit] = FOE[k];
+      const m = {
+        n: k === 'boss' ? '모순의 잔상' : `${a.n} ${b.n}`,
+        hp: Math.round(base * a.hp * [1, 1.15, 1.35][r]),
+        at: (hit + (end ? 1 : 0)) * a.at,
+        xp: Math.round((k === 'boss' ? 40 : b.xp) * (1 + 0.5 * +t)),
+      };
+      const won = await new Promise((done) => fight({ id: 'arena', mob: k, m, ar, done }));
+      if (!won) {
+        const g = Math.floor(pot / 2);
+        S0.gold += g;
+        hud();
+        save();
+        return sheet(
+          `<h2>아쉽게 졌어요</h2><p>${['첫', '두', '세'][r]} 번째 상대에게 막혔어요. ${pot ? `모은 상금 ${pot} 가운데 절반인 <b>금화 ${g}</b>를 받았어요.` : '아직 모은 상금이 없었어요.'}</p><p>틀린 문제는 가방 속 오답노트에 풀이와 함께 있어요.</p>`,
+          '확인했어요',
+        );
+      }
+      const g = prize(a, r),
+        plus = ar.clean ? Math.round(g * 0.3) : 0;
+      pot += g + plus;
+      const line = `<p>상금 ${g}${plus ? ` + 한 문제도 안 틀린 보너스 ${plus}` : ''}</p><p class="purse">모은 상금 <b>${pot}</b></p>`;
+      if (!end) {
+        const c = await choose(
+          `<h2>${['첫', '두'][r]} 번째 승리</h2>${line}<p>남은 체력 ${S0.hp} / ${maxHp()}. 다음 상대는 더 세고, 상금은 ${prize(a, r + 1)}이에요.</p>`,
+          [
+            ['다음 상대와 싸우기', 1],
+            ['여기서 멈추고 상금 받기', 0],
+          ],
+        );
+        if (+c) continue;
+      } else {
+        S0.em[+t]++;
+        S0.clr = Math.max(S0.clr, +t + 1);
+      }
+      S0.gold += pot;
+      S0.hp = maxHp();
+      hud();
+      save();
+      if (end) sfx.up();
+      return sheet(
+        end
+          ? `<h2>${a.n} 우승!</h2>${line}<p><b>${a.n} 휘장</b> 1개를 받았어요. 지금 ${S0.em[+t]}개예요.</p>`
+          : `<h2>상금을 받았어요</h2><p>금화 ${pot}을 챙겨 나왔어요. 휘장은 세 번 모두 이겨야 받을 수 있어요.</p>`,
+        '중앙 홀로 돌아가기',
+      );
+    }
+  }
+
+  /* ---------- 상점: 금화와 휘장이 모두 있어야 삼 ---------- */
+  let shelf = 'w';
+  async function shop() {
+    for (let sure = ''; ;) {
+      const W1 = shelf === 'w',
+        list = W1 ? WEAPON.map((x, i) => [i, x]) : Object.entries(PET),
+        own = W1 ? S0.wps : S0.pts,
+        now1 = W1 ? S0.wp : S0.pt;
+      const act = await choose(
+        `<h2>상점</h2><div class="row two" id="tabs"><button class="btn" data-r="tab:w" aria-pressed="${W1}">무기</button><button class="btn" data-r="tab:p" aria-pressed="${!W1}">펫</button></div>${purse()}<div class="goods">${list
+          .map(([k, x]) => {
+            const have = own.includes(k) && (W1 || k !== 'comma' || S0.q >= 2),
+              soon = !W1 && !x.ready,
+              lack = !x.gold
+                ? '루미를 만나면 함께해요'
+                : S0.em[x.badge[0]] < x.badge[1]
+                  ? '휘장 부족'
+                  : S0.gold < x.gold
+                    ? '금화 부족'
+                    : '';
+            const [txt, off] = have
+              ? k === now1
+                ? ['쓰는 중', 1]
+                : [W1 ? '바꿔 들기' : '데려가기', 0]
+              : soon
+                ? ['그림 준비 중', 1]
+                : lack
+                  ? [lack, 1]
+                  : [sure === String(k) ? '정말 살까요?' : '사기', 0];
+            return `<div class="${have ? '' : lack || soon ? 'off' : ''}"><canvas width="132" height="132" data-pet="${k}"></canvas><p><b>${x.n}</b><br>${x.d}${
+              have || !x.gold
+                ? ''
+                : `<br><span class="cost">금화 ${num(x.gold)}, ${badge(x.badge)} (지금 ${S0.em[x.badge[0]]}개)</span>`
+            }</p><button class="btn" data-r="${have ? 'use' : 'buy'}:${k}" ${off ? 'disabled' : ''}>${txt}</button></div>`;
+          })
+          .join('')}</div>`,
+        [['나가기', 'out']],
+        (b) => b.querySelectorAll('[data-pet]').forEach((c) => petIcon(c, c.dataset.pet)),
+      );
+      const [what, key] = act.split(':'),
+        id = shelf === 'w' ? +key : key;
+      if (what === 'out') break;
+      if (what === 'tab') {
+        shelf = key;
+        sure = '';
+        continue;
+      }
+      if (what === 'buy' && sure !== key) {
+        sure = key;
+        continue;
+      }
+      sure = '';
+      if (what === 'buy') {
+        const x = shelf === 'w' ? WEAPON[id] : PET[id];
+        if (S0.gold < x.gold || S0.em[x.badge[0]] < x.badge[1]) continue;
+        S0.gold -= x.gold;
+        S0.em[x.badge[0]] -= x.badge[1];
+        (shelf === 'w' ? S0.wps : S0.pts).push(id);
+        sfx.up();
+      }
+      if (shelf === 'w') S0.wp = id;
+      else S0.pt = id;
+      hud();
+      save();
+    }
+    hud();
+  }
+  function petIcon(c, k) {
+    const t = c.getContext('2d'),
+      w = ARMS[k],
+      f = w || FIELD[k],
+      a = f && IMG[f.f];
+    if (!a || !usable(a)) {
+      t.fillStyle = '#6a5a4a';
+      t.font = `700 20px 'Gothic A1',sans-serif`;
+      t.textAlign = 'center';
+      t.fillText('그림', 66, 62);
+      t.fillText('준비 중', 66, 88);
+      return;
+    }
+    if (w) {
+      const z = Math.min(124 / a.naturalHeight, 124 / a.naturalWidth);
+      t.translate(66, 66);
+      if (k < 5) t.rotate(0.5);
+      t.imageSmoothingQuality = 'high';
+      t.drawImage(
+        a,
+        (-a.naturalWidth * z) / 2,
+        (-a.naturalHeight * z) / 2,
+        a.naturalWidth * z,
+        a.naturalHeight * z,
+      );
+      return;
+    }
+    const h = f.foot[1] - f.top,
+      z = 118 / h;
+    t.imageSmoothingQuality = 'high';
+    t.drawImage(a, 66 - f.foot[0] * z, 7 - f.top * z, a.naturalWidth * z, a.naturalHeight * z);
+  }
+
+  /* ---------- 가방 ---------- */
+  let tab = 0;
+  function bagHTML() {
+    const ts = TOPICS[S0.lv],
+      items = [
+        ...ts.slice(0, S0.books).map((t) => ['book', t.n]),
+        ...(S0.q >= 2 ? [['comma', '에르미']] : []),
+        ...(S0.q >= 5 ? [['pair', '되찾은 등호']] : S0.q >= 3 ? [['bar', '등호 조각']] : []),
+      ];
+    while (items.length < 8) items.push([]);
+    return (
+      `<h2>가방</h2><div class="row" id="tabs">${['소지품', '오답노트', '설정'].map((n, i) => `<button class="btn" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`).join('')}</div>` +
+      [
+        `<div id="slots">${items.map(([k, n]) => `<div><canvas width="120" height="120" data-ic="${k || ''}"></canvas>${n || '&nbsp;'}</div>`).join('')}</div>${
+          S0.books
+            ? ts
+                .slice(0, S0.books)
+                .map((t) => `<h3>${t.n}</h3><p>${T(t.mean)}</p>`)
+                .join('')
+            : '<p style="margin-top:12px">아직 읽은 뜻 책이 없어요. 옛 서고에서 찾을 수 있어요.</p>'
+        }`,
+        S0.wrong
+          .map(
+            (w) =>
+              `<h3>${w.t}</h3><p>${T(w.q)}<br>내 답 ${optHTML(w.m)}, 정답 ${optHTML(w.a)}<br>${T(w.ex)}</p>`,
+          )
+          .join('<hr>') || '<p>틀린 문제가 여기에 풀이와 함께 쌓여요.</p>',
+        `<h3>문제 난이도</h3><div class="row">${Object.entries(LV)
+          .map(([k, n]) => `<button class="btn" data-lv="${k}" aria-pressed="${k === S0.lv}">${n}</button>`)
+          .join('')}</div><h3>캐릭터</h3><div class="row f" id="hair2"></div><h3>소리</h3>${[
+          ['mv', '배경음악'],
+          ['sv', '효과음'],
+        ]
+          .map(
+            ([k, n]) =>
+              `<label class="vol"><span>${n}</span><input type="range" id="${k}" min="0" max="10" value="${S0[k]}"><output>${S0[k]}</output></label>`,
+          )
+          .join(
+            '',
+          )}<h3>저장</h3><button class="btn" id="home">저장하고 첫 화면으로</button><button class="btn sub" id="rst">이 캐릭터를 지우고 새로 시작</button>`,
+      ][tab]
+    );
+  }
+  function bag() {
+    sheet(bagHTML());
+    document.querySelectorAll('[data-ic]').forEach((c) => c.dataset.ic && icon(c, c.dataset.ic));
+    document.querySelectorAll('[data-tab]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          sfx.tap();
+          tab = +b.dataset.tab;
+          bag();
+        }),
+    );
+    document.querySelectorAll('[data-lv]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          sfx.tap();
+          S0.lv = b.dataset.lv;
+          save();
+          bag();
+        }),
+    );
+    if (tab !== 2) return;
+    opts('hair2', hairOpts(), S0.hair, (v) => {
+      S0.hair = +v;
+      save();
+    });
+    faces();
+    for (const k of ['mv', 'sv']) {
+      $(k).oninput = (e) => {
+        S0[k] = +e.target.value;
+        e.target.nextElementSibling.value = S0[k];
+        if (k === 'mv') bgm();
+      };
+      $(k).onchange = () => {
+        save();
+        if (k === 'sv') sfx.ok();
+      };
+    }
+    $('home').onclick = () => {
+      sfx.tap();
+      home();
+    };
+    $('rst').onclick = (e) => {
+      if (e.target.dataset.y) {
+        try {
+          localStorage.removeItem(KEYS[slot]);
+        } catch (x) {}
+        S0 = fresh();
+        B = null;
+        busy = false;
+        for (const i of ['sheet', 'hud', 'foe', 'fightp', 'tip']) $(i).hidden = true;
+        make();
+      } else {
+        e.target.dataset.y = 1;
+        e.target.textContent = '정말 지울까요?';
+      }
+    };
+  }
+  $('menu').onclick = () => {
+    if (busy) return;
+    sfx.tap();
+    P.path = [];
+    tab = 0;
+    bag();
+  };
+
+  /* ---------- 시작 ---------- */
+  const hairOpts = () =>
+    LOOK.map((h, i) => [i, `<canvas width="120" height="120" data-face="${i}"></canvas>${h.n}`]);
+  // 캐릭터 고르기 단추의 얼굴. 필드 앞모습 그림의 머리 부분을 보여 줌
+  const faces = () =>
+    document.querySelectorAll('[data-face]').forEach((c) => {
+      const f = FIELD[LOOK[c.dataset.face].f],
+        a = IMG[f.f],
+        t = c.getContext('2d');
+      const put = () => {
+        const h = (f.foot[1] - f.top) * 0.53,
+          z = 114 / h;
+        t.imageSmoothingQuality = 'high';
+        t.drawImage(a, 60 - f.foot[0] * z, 4 - f.top * z, a.naturalWidth * z, a.naturalHeight * z);
+      };
+      usable(a) ? put() : a.addEventListener('load', put, { once: true });
+    });
+  const opts = (id, a, cur, f) => {
+    $(id).innerHTML = a
+      .map(
+        ([k, h, no]) =>
+          `<button class="btn" data-v="${k}" aria-pressed="${k == cur}" ${no ? 'disabled' : ''}>${h}</button>`,
+      )
+      .join('');
+    $(id)
+      .querySelectorAll('button')
+      .forEach(
+        (b) =>
+          (b.onclick = () => {
+            sfx.tap();
+            f(b.dataset.v);
+            $(id)
+              .querySelectorAll('button')
+              .forEach((x) => x.setAttribute('aria-pressed', x === b));
+            0;
+          }),
+      );
+  };
+  function make() {
+    mode = 'make';
+    P.u = 8;
+    P.v = 9;
+    place();
+    P.back = 0;
+    P.flip = 0;
+    P.snap = 1;
+    $('stage').hidden = false;
+    $('title').hidden = true;
+    $('make').hidden = false;
+    opts('hairs', hairOpts(), S0.hair, (v) => (S0.hair = +v));
+    faces();
+    opts(
+      'houses',
+      HOUSE.map((h, i) => [i, `${h.n}반<small>${h.d}</small>`]),
+      S0.house,
+      (v) => (S0.house = +v),
+    );
+    opts('levels', Object.entries(LV), S0.lv, (v) => (S0.lv = v));
+  }
+  function play() {
+    calmFog();
+    mode = 'play';
+    busy = false;
+    for (const i of ['title', 'make']) $(i).hidden = true;
+    $('hud').hidden = false;
+    $('stage').hidden = true;
+    P.u = S0.u;
+    P.v = S0.v2;
+    place();
+    P.path = [];
+    P.snap = 1;
+    regroup();
+    if (S0.sq === 2 && S0.scene === 'yard') setTimeout(walkEnd, 900);
+    pet.u = P.u;
+    pet.v = P.v + 0.7;
+    icon($('menu').firstChild, 'bag');
+    hud();
+    save();
+  }
+  // 첫 화면의 저장 칸. 비어 있으면 새 캐릭터, 있으면 이어서 하기
+  function slots() {
+    $('saves').innerHTML = KEYS.map((_, i) => {
+      const d = peek(i);
+      if (!d)
+        return `<div><button class="btn slot" data-slot="${i}"><span class="plus">+</span><span><b>새 캐릭터 만들기</b><small>비어 있는 칸 ${i + 1}</small></span></button></div>`;
+      return `<div><button class="btn slot" data-slot="${i}"><canvas width="120" height="120" data-face="${LOOK[d.hair] ? d.hair : 0}"></canvas><span><b>${esc(d.name)} <em>Lv.${d.rank || 1}</em></b><small>${LV[d.lv] || ''}, 금화 ${(d.gold || 0).toLocaleString()}</small><small>${d.q >= 5 ? '1화 완료' : GOAL[d.q] || GOAL[0]}</small></span></button><button class="btn del" data-del="${i}" aria-label="${esc(d.name)} 저장 지우기">지우기</button></div>`;
+    }).join('');
+    faces();
+    $('saves')
+      .querySelectorAll('[data-slot]')
+      .forEach(
+        (b) =>
+          (b.onclick = () => {
+            slot = +b.dataset.slot;
+            const d = peek(slot);
+            sfx.tap();
+            if (d) {
+              load(d);
+              play();
+            } else {
+              S0 = fresh();
+              make();
+            }
+          }),
+      );
+    $('saves')
+      .querySelectorAll('[data-del]')
+      .forEach(
+        (b) =>
+          (b.onclick = () => {
+            if (!b.dataset.y) {
+              b.dataset.y = 1;
+              b.textContent = '정말요?';
+              setTimeout(() => {
+                delete b.dataset.y;
+                b.textContent = '지우기';
+              }, 3000);
+              return;
+            }
+            try {
+              localStorage.removeItem(KEYS[b.dataset.del]);
+            } catch (e) {}
+            slots();
+          }),
+      );
+  }
+  function home() {
+    if (mode === 'play') save();
+    mode = 'title';
+    S0 = { ...fresh(), mv: S0.mv, sv: S0.sv };
+    B = null;
+    busy = false;
+    P.path = [];
+    P.near = null;
+    for (const i of ['sheet', 'hud', 'foe', 'fightp', 'tip', 'make', 'stage', 'act']) $(i).hidden = true;
+    $('title').hidden = false;
+    slots();
+  }
+  $('start').onclick = () => {
+    S0.name = $('nm').value.trim() || '별이';
+    S0.hp = maxHp();
+    document.activeElement?.blur();
+    sfx.up();
+    play();
+    $('tip').hidden = false;
+  };
+  $('back').onclick = home;
+  slots();
+  $('act').onclick = () => P.near && use(P.near);
+  cv.addEventListener('pointerdown', (e) => {
+    if (mode !== 'play' || (busy && !(B && $('spells') && !$('fightp').hidden))) return;
+    const s = sBase * zoom,
+      x = cx - W / s / 2 + e.clientX / s,
+      y = cy + e.clientY / s,
+      sc = SC[S0.scene];
+    if (B) {
+      const f = alive().find(
+        (f) => Math.abs(P.x + B.gap + f.dx - x) < 24 && y < P.y + f.dy + 12 && y > P.y + f.dy - 80,
+      );
+      return f && aim(f);
+    }
+    const o = objs()
+      .filter(
+        (o) =>
+          !o.mob && !o.fog && !o.wall && Math.abs(o.x - x) < 30 && y < o.y + 20 && y > o.y - (o.h || 60) - 6,
+      )
+      .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+    P.want = o || null;
+    let u, v;
+    if (o) {
+      const d = o.r ? o.r + 0.6 : 0,
+        a = o.r ? Math.atan2(P.v - o.v, P.u - o.u) : 0;
+      u = o.u + Math.cos(a) * d;
+      v = o.v + Math.sin(a) * d;
+    } else {
+      let best = null;
+      for (let z = 64; z >= 0; z -= 4) {
+        const p = (y + z) / Q2,
+          q = x / C,
+          a = (p + q) / 2,
+          b = (p - q) / 2;
+        if (Math.abs(sc.z(a, b) - z) <= 4 && (z === 0 || build(S0.scene).free(a, b))) {
+          best = [a, b];
+          break;
+        }
+      }
+      if (!best) return;
+      [u, v] = best;
+    }
+    P.path = route(P.u, P.v, u, v);
+    const l = P.path.at(-1);
+    if (l) {
+      const p = pr(l[0], l[1], sc.z(...l));
+      ripple = { x: p[0], y: p[1], l: 0.5 };
+    }
+  });
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    keys[e.key] = 1;
+    if (e.key === ' ' || e.key === 'Enter') {
+      if (e.target.tagName === 'BUTTON') return;
+      if (!$('talk').hidden) $('talk').click();
+      else if (P.near) $('act').click();
+      e.preventDefault();
+    }
+    if (/^[1-4]$/.test(e.key) && !$('fightp').hidden)
+      $('fight').querySelectorAll('#spells .btn,#opts .btn')[e.key - 1]?.click();
+  });
+  addEventListener('keyup', (e) => (keys[e.key] = 0));
+  addEventListener('blur', () => {
+    for (const k in keys) keys[k] = 0;
+  });
+  document.fonts?.ready.then(() => {
+    for (const k in SPR) delete SPR[k];
+    for (const k in world) delete world[k];
+  }); // 문패 글씨를 웹폰트로 다시 굽기
+  P.snap = 1;
+  const boot = (d) => {
+    if (d?.S?.name) {
+      slot = d.slot || 0;
+      load(d.S);
+      play();
+    }
+  };
+  window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+  if (location.hash === '#test')
+    window.__t = { ally, S: () => S0, P, B: () => B, route, go, fight, say, build, SC, objs }; // 자동 점검용
+  const loadNote = () => {
+    const l = imgState(),
+      e = $('load');
+    e.textContent = l.failed.length
+      ? '없는 그림 파일: ' + l.failed.join(', ')
+      : l.done < l.total
+        ? `그림을 불러오는 중 ${l.done}/${l.total}`
+        : '';
+    if (l.done < l.total) setTimeout(loadNote, 200);
+  };
+  loadNote();
+  requestAnimationFrame(draw);
+}

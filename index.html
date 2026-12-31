@@ -1,0 +1,1020 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>별셈 마법학교</title>
+    <meta name="description" content="수학의 뜻을 알면 주문이 나가는 마법학교 RPG. 1화 사라진 등호" />
+    <meta name="theme-color" content="#1d1520" />
+    <meta property="og:title" content="별셈 마법학교" />
+    <meta property="og:description" content="수학의 뜻을 알면 주문이 나가는 마법학교 RPG" />
+    <meta property="og:image" content="assets/share.jpg" />
+    <link rel="icon" href="assets/icon.png" />
+    <link rel="apple-touch-icon" href="assets/icon.png" />
+    <meta
+      name="claude:search"
+      content="수학 문제를 맞히면 주문이 나가는 브라우저 마법학교 RPG 1화. 비스듬히 내려다보는 오래된 학교 홀, 서고, 시계탑을 작은 캐릭터로 탐험하고, 만화풍 인물 일러스트로 대화하며 턴제 전투로 사라진 등호를 되찾는다. 중3부터 미적분Ⅰ까지 다섯 난이도와 오답노트가 있다. Korean math quiz RPG, isometric magic school web game."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gothic+A1:wght@500;700&family=STIX+Two+Text:ital,wght@0,500;1,500&display=swap"
+    />
+    <style>
+      :root {
+        --ink: #2b2027;
+        --paper: #f3ead6;
+        --line: #5b4636;
+        --brass: #a5803e;
+        --night: #1d1520;
+        --pale: #f5dfa6;
+        --red: #8f3a34;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        color-scheme: light;
+        background: #171116;
+        color: var(--ink);
+        font:
+          500 16px/1.55 'Gothic A1',
+          'Apple SD Gothic Neo',
+          'Noto Sans KR',
+          sans-serif;
+        overflow: hidden;
+        word-break: keep-all;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #cv,
+      #stage {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: manipulation;
+      }
+      #stage {
+        pointer-events: none;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid #e0b04c;
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      h2,
+      h3,
+      .j {
+        font-family: 'Gowun Batang', 'Nanum Myeongjo', 'Noto Serif KR', serif;
+        font-weight: 700;
+        margin: 0;
+        line-height: 1.25;
+      }
+      /* 얇은 종이와 놋쇠 선: 모든 창이 같은 규칙 */
+      .sheet {
+        background: var(--paper);
+        border: 1px solid var(--night);
+        box-shadow:
+          inset 0 0 0 2px var(--paper),
+          inset 0 0 0 3px #a5803e99,
+          0 6px 22px #0008;
+        border-radius: 3px;
+      }
+      .panel {
+        position: fixed;
+        left: 50%;
+        bottom: 10px;
+        transform: translateX(-50%);
+        width: min(560px, calc(100% - 20px));
+      }
+      .in {
+        padding: 11px 12px;
+        max-height: 60vh;
+        overflow-y: auto;
+      }
+      .btn {
+        min-height: 44px;
+        padding: 6px 12px;
+        border: 1px solid #8d7452;
+        border-radius: 3px;
+        background: linear-gradient(#fbf5e6, #ebdfc4);
+        font-weight: 700;
+        transition: background 0.1s;
+      }
+      .btn:hover {
+        background: #fffaf0;
+      }
+      .btn:active {
+        background: #dccba4;
+      }
+      .btn[aria-pressed='true'] {
+        background: #4a3f52;
+        color: var(--pale);
+        border-color: var(--night);
+      }
+      .btn.go {
+        background: linear-gradient(#5a4a63, #3d3246);
+        color: #fbf0d2;
+        border-color: var(--night);
+        width: 100%;
+        box-shadow: inset 0 0 0 1px #a5803e88;
+      }
+      .btn.go:hover {
+        background: #65536f;
+      }
+      .btn.go:active {
+        background: #2f2638;
+      }
+      .btn:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      .m {
+        font-family: 'STIX Two Text', Cambria, Georgia, serif;
+        font-size: 1.14em;
+        white-space: nowrap;
+      }
+      .m sup,
+      .m sub {
+        font-size: 0.68em;
+        line-height: 0;
+      }
+      .fr {
+        display: inline-flex;
+        flex-direction: column;
+        vertical-align: middle;
+        text-align: center;
+        line-height: 1.15;
+        font-size: 0.86em;
+        margin: 0 0.12em;
+      }
+      .fr > span:first-child {
+        border-bottom: 1.5px solid;
+        padding: 0 0.2em 0.06em;
+      }
+      .fr > span:last-child {
+        padding: 0.06em 0.2em 0;
+      }
+      .rt > span {
+        border-top: 1.5px solid;
+        padding: 0 0.1em 0 0.06em;
+        margin-left: -0.06em;
+      }
+      #fade {
+        position: fixed;
+        inset: 0;
+        background: #120a10;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.22s;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+      #load {
+        font-size: 13px;
+        min-height: 1.4em;
+        margin-top: 8px;
+      }
+      #temp {
+        margin-top: 4px;
+        font-size: 12px;
+        color: #d9ccb2;
+      }
+      .row small.soon {
+        color: #8f3a34;
+        font-weight: 700;
+      }
+      .btn[aria-pressed='true'] small.soon {
+        color: #f5dfa6;
+      }
+      .vol {
+        display: grid;
+        grid-template-columns: 5em 1fr 1.6em;
+        gap: 12px;
+        align-items: center;
+        min-height: 44px;
+      }
+      .vol input {
+        width: 100%;
+        height: 44px;
+        margin: 0;
+        accent-color: #7a3040;
+      }
+      .vol output {
+        text-align: right;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="cv" aria-label="별셈 마법학교 게임 화면"></canvas
+    ><canvas id="stage" hidden aria-hidden="true"></canvas>
+
+    <style>
+      #title {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: clamp(28px, 9vh, 100px) 16px 22px;
+        overflow-y: auto;
+        text-align: center;
+        background: linear-gradient(#120a10d9, #120a1033 45%, #120a10cc);
+      }
+      #title h1 {
+        font:
+          700 clamp(42px, 11.5vw, 76px)/1.1 'Gowun Batang',
+          'Noto Serif KR',
+          serif;
+        margin: 0;
+        color: #f5e6bf;
+        text-shadow:
+          0 2px 0 #5b4636,
+          0 0 26px #e0b04c66;
+      }
+      #title p {
+        margin: 12px 0 0;
+        color: #d9c79c;
+        font:
+          700 17px 'Gowun Batang',
+          'Noto Serif KR',
+          serif;
+      }
+      #title p::before {
+        content: '';
+        display: block;
+        width: 150px;
+        height: 1px;
+        background: linear-gradient(90deg, #0000, #c9a55a, #0000);
+        margin: 0 auto 12px;
+      }
+      #saves {
+        display: grid;
+        gap: 8px;
+      }
+      #saves > div {
+        display: flex;
+        gap: 6px;
+      }
+      #saves .slot {
+        flex: 1;
+        min-width: 0;
+        min-height: 72px;
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 6px 11px;
+        text-align: left;
+      }
+      #saves .slot canvas,
+      #saves .plus {
+        flex: 0 0 54px;
+        width: 54px;
+        height: 54px;
+        margin: 0;
+      }
+      #saves .plus {
+        display: grid;
+        place-items: center;
+        font-size: 28px;
+        color: #8a6a3a;
+        border: 1px dashed #a5803e;
+      }
+      #saves .slot > span:last-child {
+        flex: 1;
+        min-width: 0;
+      }
+      #saves b {
+        font-size: 16px;
+      }
+      #saves em {
+        font-style: normal;
+        font-size: 13px;
+        color: #8f3a34;
+      }
+      #saves small {
+        display: block;
+        font-size: 13px;
+        line-height: 1.4;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #saves .del {
+        flex: 0 0 58px;
+        padding: 0 4px;
+        font-size: 13px;
+      }
+      #make .sub {
+        width: 100%;
+        margin-top: 7px;
+      }
+      #title > div:last-child {
+        width: min(390px, 100%);
+        display: grid;
+        gap: 9px;
+      }
+    </style>
+    <section id="title">
+      <div>
+        <h1>별셈 마법학교</h1>
+        <p>1화. 사라진 등호</p>
+      </div>
+      <div>
+        <div id="saves"></div>
+        <p id="load" role="status"></p>
+      </div>
+    </section>
+
+    <style>
+      #make label,
+      #make h3 {
+        display: block;
+        font:
+          700 14px 'Gowun Batang',
+          'Noto Serif KR',
+          serif;
+        margin: 8px 0 4px;
+      }
+      #make label {
+        margin-top: 0;
+      }
+      #make input {
+        width: 100%;
+        height: 44px;
+        border: 1px solid #8d7452;
+        border-radius: 3px;
+        padding: 0 12px;
+        background: #fffaf0;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .row.f {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .row .btn {
+        padding: 5px 3px;
+        line-height: 1.25;
+        font-size: 15px;
+      }
+      .row small {
+        display: block;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      #make .go {
+        margin-top: 10px;
+      }
+    </style>
+    <section id="make" class="panel sheet" hidden>
+      <div class="in">
+        <label for="nm">이름</label
+        ><input id="nm" maxlength="6" autocomplete="off" placeholder="최대 6글자" />
+        <h3>캐릭터</h3>
+        <div class="row f" id="hairs"></div>
+        <h3>반 능력</h3>
+        <div class="row" id="houses"></div>
+        <h3>문제 난이도</h3>
+        <div class="row" id="levels"></div>
+        <button class="btn go" id="start">학교로 들어가기</button>
+        <button class="btn sub" id="back">첫 화면으로</button>
+      </div>
+    </section>
+
+    <style>
+      #hud {
+        position: fixed;
+        top: 8px;
+        left: 10px;
+        right: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        pointer-events: none;
+        color: #f4ecdd;
+        text-shadow:
+          0 1px 2px #000,
+          0 0 5px #000;
+      }
+      #stat {
+        width: 148px;
+      }
+      #stat b {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        line-height: 1.3;
+      }
+      .bar {
+        height: 5px;
+        background: #120a10cc;
+        border: 1px solid #d8ccb099;
+        margin-top: 3px;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: linear-gradient(#d8705a, #8f3a34);
+        transition: width 0.35s;
+      }
+      #quest {
+        margin-top: 5px;
+        font-size: 13px;
+        line-height: 1.35;
+        color: var(--pale);
+        max-width: 58vw;
+      }
+      #quest2 {
+        margin-top: 2px;
+        font-size: 13px;
+        line-height: 1.35;
+        color: #cdb8ee;
+        max-width: 58vw;
+      }
+      #gold {
+        font-size: 13px;
+        color: #f0d487;
+      }
+      #side {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+      }
+      #map {
+        width: 100px;
+        height: 66px;
+        display: block;
+        opacity: 0.9;
+      }
+      #menu {
+        pointer-events: auto;
+        width: 44px;
+        height: 44px;
+        padding: 5px;
+        background: none;
+        border: 0;
+        margin: 0 -4px 0 0;
+      }
+      #menu canvas {
+        width: 34px;
+        height: 34px;
+        filter: drop-shadow(0 1px 2px #000);
+      }
+      #menu:active {
+        transform: scale(0.92);
+      }
+      #act {
+        position: fixed;
+        left: 50%;
+        bottom: 22px;
+        transform: translateX(-50%);
+        width: auto;
+        min-width: 112px;
+        padding: 4px 18px;
+        font-size: 15px;
+        opacity: 0.95;
+      }
+      #foe {
+        position: fixed;
+        top: 8px;
+        right: 10px;
+        width: 148px;
+        color: #f4ecdd;
+        text-shadow: 0 1px 2px #000;
+        text-align: right;
+      }
+      #foe b {
+        font-size: 13px;
+        line-height: 1.3;
+        display: block;
+      }
+      #foe .bar i {
+        background: linear-gradient(#e6c878, #a5803e);
+        margin-left: auto;
+      }
+      #tip {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 78px;
+        text-align: center;
+        pointer-events: none;
+        color: var(--pale);
+        font-size: 14px;
+        text-shadow:
+          0 1px 3px #000,
+          0 0 6px #000;
+      }
+      .fighting #side,
+      .talking #hud,
+      .talking #act,
+      .talking #tip {
+        display: none;
+      }
+      @media (min-width: 700px) {
+        #stat,
+        #foe {
+          width: 210px;
+        }
+        #map {
+          width: 150px;
+          height: 99px;
+        }
+      }
+    </style>
+    <header id="hud" hidden>
+      <div>
+        <div id="stat">
+          <b><span id="who"></span><span id="lvl"></span></b>
+          <div class="bar"><i id="hp"></i></div>
+        </div>
+        <div id="quest"></div>
+        <div id="quest2"></div>
+        <div id="gold"></div>
+      </div>
+      <div id="side">
+        <canvas id="map" width="200" height="132" aria-label="작은 지도"></canvas
+        ><button id="menu" aria-label="가방 열기"><canvas width="88" height="88"></canvas></button>
+      </div>
+    </header>
+    <div id="foe" hidden>
+      <b id="fn"></b>
+      <div class="bar"><i id="fh"></i></div>
+    </div>
+    <div id="tip" hidden>가고 싶은 곳을 눌러 보세요</div>
+    <button id="act" class="btn go" hidden></button>
+
+    <style>
+      #talk {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        border: 0;
+        border-top: 1px solid var(--night);
+        border-radius: 0;
+        box-shadow:
+          inset 0 2px 0 var(--paper),
+          inset 0 3px 0 #a5803e99,
+          0 -4px 18px #0007;
+        text-align: left;
+        cursor: pointer;
+        font-weight: 500;
+        color: var(--ink);
+        padding: 0;
+      }
+      #talk div {
+        display: grid;
+        grid-template-columns: 78px minmax(0, 1fr);
+        gap: 0 14px;
+        max-width: 900px;
+        margin: auto;
+        padding: 12px 26px max(12px, env(safe-area-inset-bottom, 0px)) 14px;
+        min-height: 88px;
+        align-content: start;
+      }
+      #talk b {
+        font:
+          700 15px/1.6 'Gowun Batang',
+          'Noto Serif KR',
+          serif;
+        color: #5c3a2c;
+        border-right: 1px solid #a5803e77;
+      }
+      #talk span {
+        font-size: 16px;
+        line-height: 1.55;
+        min-height: 3.1em;
+      }
+      #talk em {
+        position: absolute;
+        right: 12px;
+        bottom: 12px;
+        width: 9px;
+        height: 7px;
+        background: #5b4636;
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
+        animation: nod 1s infinite;
+      }
+      @keyframes nod {
+        50% {
+          transform: translateY(3px);
+        }
+      }
+      @media (max-width: 480px) {
+        #talk div {
+          grid-template-columns: 1fr;
+          padding: 8px 26px 12px 16px;
+          min-height: 112px;
+        }
+        #talk b {
+          border: 0;
+          line-height: 1.5;
+        }
+        #talk span {
+          min-height: 4.65em;
+        }
+      }
+    </style>
+    <button id="talk" class="sheet" hidden>
+      <div><b></b><span aria-live="polite"></span></div>
+      <em></em>
+    </button>
+
+    <style>
+      #fight h3 {
+        font-size: 15px;
+        margin-bottom: 6px;
+      }
+      #spells {
+        display: grid;
+        gap: 6px;
+      }
+      #spells .btn {
+        text-align: left;
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr) auto;
+        gap: 0 9px;
+        align-items: center;
+        padding: 4px 11px 4px 7px;
+        line-height: 1.3;
+        font-size: 15px;
+      }
+      #spells canvas {
+        width: 32px;
+        height: 32px;
+        grid-row: 1/3;
+      }
+      #spells small {
+        font-weight: 500;
+        font-size: 13px;
+        grid-column: 2;
+        color: #5b4636;
+      }
+      #spells i {
+        grid-area: 1/3/3/4;
+        font:
+          700 17px 'STIX Two Text',
+          serif;
+        color: var(--red);
+      }
+      #q {
+        font-size: 17px;
+        margin: 0 0 8px;
+        line-height: 1.65;
+      }
+      #opts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      #opts .btn {
+        min-height: 46px;
+        font-weight: 500;
+        font-size: 17px;
+        padding: 3px;
+      }
+      #opts .ok {
+        background: #c5d6a8;
+        border-color: #56724a;
+      }
+      #opts .no {
+        background: #e6b9a6;
+        border-color: var(--red);
+      }
+      #glow {
+        height: 4px;
+        background: #d9c9a6;
+        margin: 0 0 8px;
+        overflow: hidden;
+      }
+      #glow i {
+        display: block;
+        height: 100%;
+        background: #b98c38;
+      }
+      #fb p {
+        margin: 9px 0 8px;
+        line-height: 1.7;
+      }
+      #fb b {
+        color: var(--red);
+      }
+      #pet {
+        margin-top: 6px;
+        width: 100%;
+        font-size: 14px;
+        font-weight: 500;
+      }
+    </style>
+    <section id="fightp" class="panel sheet" hidden><div class="in" id="fight"></div></section>
+
+    <style>
+      #sheet {
+        position: fixed;
+        inset: 0;
+        background: #120a10a8;
+        display: grid;
+        place-items: center;
+        padding: 14px;
+      }
+      #sheet > div {
+        width: min(560px, 100%);
+        max-height: calc(100vh - 28px);
+        max-height: calc(100dvh - 28px);
+        display: flex;
+        flex-direction: column;
+      }
+      #sheet .in {
+        max-height: none;
+        min-height: 0;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 16px;
+      }
+      #sheet h2 {
+        font-size: 22px;
+        margin-bottom: 8px;
+      }
+      #sheet h3 {
+        font-size: 16px;
+        margin: 13px 0 2px;
+        color: #5c3a2c;
+      }
+      #sheet p {
+        margin: 0 0 7px;
+        line-height: 1.7;
+      }
+      #sheet hr {
+        border: 0;
+        border-top: 1px solid #a5803e66;
+        margin: 10px 0;
+      }
+      #sheet .go {
+        margin: 10px 0 0;
+      }
+      #aim {
+        margin-bottom: 9px;
+      }
+      #aim .btn {
+        min-height: 38px;
+        padding: 4px 8px;
+        font-size: 14px;
+      }
+      #tabs {
+        margin-bottom: 10px;
+      }
+      #slots {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+      }
+      #slots div {
+        text-align: center;
+        font-size: 13px;
+        line-height: 1.25;
+      }
+      #slots canvas {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        background: #e3d5b4;
+        border: 1px solid #a58f66;
+        margin-bottom: 3px;
+      }
+      .row.two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      #sheet .purse {
+        text-align: right;
+        margin: 4px 0;
+      }
+      .goods > div {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 0;
+        border-top: 1px solid #a5803e55;
+      }
+      #sheet .goods p {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      #sheet .goods p b {
+        font-size: 16px;
+      }
+      .goods .off p,
+      .goods .off canvas {
+        opacity: 0.68;
+      }
+      .goods .cost {
+        color: #8a3f34;
+      }
+      .goods .btn {
+        flex: 0 0 92px;
+        padding: 4px 5px;
+        font-size: 14px;
+        line-height: 1.25;
+      }
+      [data-face] {
+        display: block;
+        width: min(58px, 100%);
+        aspect-ratio: 1;
+        margin: 0 auto 2px;
+      }
+      .row.f .btn {
+        font-size: 13px;
+      }
+      #fight .warn {
+        margin: 0 0 7px;
+        padding: 5px 8px;
+        text-align: center;
+        font-size: 14px;
+        font-weight: 700;
+        color: #fff3e2;
+        background: #8f3a34;
+      }
+      #fight .aid {
+        margin: 7px 0 0;
+        text-align: center;
+        font-size: 14px;
+        color: #5c3a2c;
+      }
+      .goods canvas {
+        flex: 0 0 60px;
+        width: 60px;
+        height: 60px;
+        background: #e3d5b4;
+        border: 1px solid #a58f66;
+      }
+      #sheet .sub {
+        width: 100%;
+        margin: 7px 0 0;
+      }
+      .m .int {
+        font-size: 1.35em;
+        line-height: 1;
+      }
+      .m .lim {
+        font-style: normal;
+        margin-right: 1px;
+      }
+      .stat {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        text-align: center;
+        margin: 10px 0;
+      }
+      .stat b {
+        display: block;
+        font:
+          700 30px 'Gowun Batang',
+          'Noto Serif KR',
+          serif;
+        color: var(--red);
+      }
+      #fade.dark {
+        background: #000;
+      }
+      #win {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      #win b {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 13%;
+        text-align: center;
+        font:
+          700 clamp(44px, 13vw, 92px) / 1 'Gowun Batang',
+          serif;
+        white-space: nowrap;
+      }
+      #win span {
+        display: inline-block;
+        margin: 0 0.02em;
+        background: linear-gradient(#fffbe0 12%, #ffd75e 45%, #e08a1c 72%, #fff0a8);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        -webkit-text-stroke: 1.5px #7a3b12;
+        filter: drop-shadow(0 3px 0 #4a2010) drop-shadow(0 0 14px #ffcf5a99);
+        animation: pop 0.5s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+      }
+      #win span:nth-child(2) {
+        animation-delay: 0.08s;
+      }
+      #win span:nth-child(3) {
+        animation-delay: 0.16s;
+      }
+      #win span:nth-child(4) {
+        animation-delay: 0.24s;
+      }
+      #win span:nth-child(5) {
+        animation-delay: 0.32s;
+      }
+      #win span:nth-child(6) {
+        animation-delay: 0.4s;
+      }
+      #win span:nth-child(7) {
+        animation-delay: 0.48s;
+      }
+      #win i {
+        position: absolute;
+        top: 0;
+        bottom: 30%;
+        left: 12%;
+        width: 9%;
+        background: linear-gradient(90deg, #ffe58a00, #fff3b0cc, #ffe58a00);
+        animation: beam 1.1s ease-out both;
+      }
+      #win i:nth-child(2) {
+        left: 26%;
+        width: 6%;
+        animation-delay: 0.12s;
+      }
+      #win i:nth-child(3) {
+        left: 4%;
+        width: 5%;
+        animation-delay: 0.24s;
+      }
+      @keyframes pop {
+        from {
+          opacity: 0;
+          transform: translateY(-40px) scale(1.9);
+        }
+      }
+      @keyframes beam {
+        0% {
+          transform: scaleX(0.1);
+          opacity: 0;
+        }
+        35% {
+          opacity: 1;
+        }
+        100% {
+          transform: scaleX(1.6);
+          opacity: 0;
+        }
+      }
+    </style>
+    <div id="sheet" role="dialog" aria-modal="true" hidden>
+      <div class="sheet"><div class="in"></div></div>
+    </div>
+    <div id="win" hidden role="status" aria-label="승리">
+      <i></i><i></i><i></i>
+      <b
+        ><span>V</span><span>I</span><span>C</span><span>T</span><span>O</span><span>R</span><span>Y</span></b
+      >
+    </div>
+    <div id="fade"></div>
+    <script src="src/math-b0b2e996.js"></script>
+    <script src="src/kit-21a68337.js"></script>
+    <script src="src/music-19dad927.js"></script>
+    <script src="src/assets-460974c7.js"></script>
+    <script src="src/figure-28afb9a3.js"></script>
+    <script src="src/sprites-46b884b0.js"></script>
+    <script src="src/world-51b73640.js"></script>
+    <script src="src/scenes-2e8f0ab7.js"></script>
+    <script src="src/game-b9ac1044.js"></script>
+  </body>
+</html>
