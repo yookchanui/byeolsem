@@ -794,6 +794,16 @@
         padding: 4px 8px;
         font-size: 14px;
       }
+      #tabs:not(.two) {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 5px;
+      }
+      #tabs:not(.two) .btn {
+        min-width: 0;
+        padding: 4px 2px;
+        font-size: 14px;
+      }
       #tabs {
         margin-bottom: 10px;
       }
@@ -845,6 +855,63 @@
       }
       .goods .cost {
         color: #8a3f34;
+      }
+      .flask {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+        margin: 10px 0;
+      }
+      .flask .btn {
+        min-height: 54px;
+        padding: 4px 6px;
+      }
+      .flask .on,
+      .pan .btn.on {
+        background: #4a3f52;
+        color: #f5dfa6;
+      }
+      .flask .ok {
+        opacity: 0.35;
+      }
+      .pan {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin: 8px 0;
+      }
+      .pan > div {
+        min-height: 96px;
+        padding: 7px;
+        border: 1px solid #a58f66;
+        border-bottom: 5px solid #a5803e;
+        background: #e9dcbd;
+        text-align: center;
+        transition: transform 0.25s;
+      }
+      .pan .btn {
+        min-width: 44px;
+        min-height: 40px;
+        margin: 2px;
+        padding: 2px 8px;
+      }
+      .quest {
+        margin: 5px 0;
+        padding-left: 22px;
+        text-indent: -22px;
+      }
+      .quest::before {
+        content: '◇';
+        display: inline-block;
+        width: 22px;
+        text-indent: 0;
+        color: #a5803e;
+      }
+      .quest.done::before {
+        content: '◆';
+      }
+      .quest.done {
+        opacity: 0.72;
       }
       .steps {
         font-size: 24px;
@@ -1034,7 +1101,8 @@
     <script src="src/figure-28afb9a3.js"></script>
     <script src="src/sprites-46b884b0.js"></script>
     <script src="src/world-51b73640.js"></script>
-    <script src="src/scenes-2e8f0ab7.js"></script>
-    <script src="src/game-97a77d60.js"></script>
+    <script src="src/scenes-79149964.js"></script>
+    <script src="src/errand-81d4152a.js"></script>
+    <script src="src/game-0dc85975.js"></script>
   </body>
 </html>

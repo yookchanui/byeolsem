@@ -189,6 +189,12 @@ let S0;
     clr: 0,
     tr: 0, // 별빛 수련에서 깬 단계
     weak: {}, // 단원마다 틀린 만큼 쌓이고, 수련에서 맞히면 줄어듦
+    rq: {}, // 부탁: 번호마다 1 맡음, 2 끝냄
+    wd: [], // 찾은 뜻 카드
+    pg: 0, // 주운 풀이 쪽지
+    streak: 0, // '꺼지지 않는 빛'을 맡은 뒤 이어서 맞힌 수
+    sl: 0, // 교장의 소매를 살펴본 횟수
+    tru: [], // 진실의 조각
     sq: 0, // 함께 퀘스트 '스승의 산책': 1 함께 다니는 중, 2 거대 버섯을 이기고 돌아가는 중, 3 끝
     tip: 0,
     mv: 6,
@@ -199,7 +205,8 @@ let S0;
     busy = false,
     B = null;
   const maxHp = () => 60 + S0.rank * 10 + (S0.tr >= 10 ? 10 : 0);
-  const honor = () => (S0.tr >= 30 ? '루미의 단짝' : S0.tr >= 20 ? '별빛 수련생' : '');
+  const honor = () => (S0.rq && ERRAND.every((_, i) => S0.rq[i] === 2) ? '학교의 해결사' : '') || rise();
+  const rise = () => (S0.tr >= 30 ? '루미의 단짝' : S0.tr >= 20 ? '별빛 수련생' : '');
   const save = () => {
     if (mode !== 'play') return;
     try {
@@ -537,9 +544,14 @@ let S0;
   const keys = {};
   let last = 0,
     stepT = 0;
+  const done = (i) =>
+    [S0.rq[0] === 1 && S0.rq.p0, S0.rq[1] === 1 && S0.rq.p1, S0.clr > 0, S0.rq.p3, S0.streak >= 5][i];
+  const news = () => ERRAND.some((e, i) => (!S0.rq[i] && e.need(S0)) || (S0.rq[i] === 1 && done(i)));
   const offer = () => S0.q >= 3 && !S0.sq && S0.books > 2;
   const mark = (id) =>
     (offer() && id === 'owl') ||
+    (id === 'board' && news()) ||
+    /^pg/.test(id) ||
     (S0.sq === 1 && id === (S0.scene === 'yard' ? 'toLib' : 'giant')) ||
     {
       0: 'owl',
@@ -949,6 +961,11 @@ let S0;
     if (mode === 'play' && !B && $('talk').hidden)
       for (const o of objs()) {
         if (o.fog) continue;
+        if (o.w != null && !S0.wd.includes(o.w)) {
+          const k = Math.max(0, Math.sin(now * 2.2 + o.w * 1.7));
+          halo(o.x, o.y - o.h * 0.6, 13, '#fff0b466');
+          star(o.x, o.y - o.h * 0.6, 2.5 + 3.5 * k, '#fff0b4', 0.6);
+        }
         const h = o.mob ? MOB[o.mob].t : o.h;
         if (!vis(o.x, o.y, 90, h + 60)) continue;
         const on = o === P.near;
@@ -1167,7 +1184,13 @@ let S0;
   }
   const objs = () =>
     SC[S0.scene].o.filter((o) =>
-      o.still ? S0.sq === 1 : o.fog ? S0.books && now > (o.back || 0) : !gone(o),
+      o.still
+        ? S0.sq === 1
+        : /^pg/.test(o.id)
+          ? S0.rq[1] === 1 && !S0.dead.includes(o.id)
+          : o.fog
+            ? S0.books && now > (o.back || 0)
+            : !gone(o),
     );
 
   /* ---------- 안개구름: 몬스터는 보이지 않고, 떠도는 구름에 닿아야 무엇이 있는지 알 수 있음 ---------- */
@@ -1498,7 +1521,11 @@ let S0;
         ? '함께 퀘스트: 옛 서고의 커다란 안개구름 찾기'
         : S0.sq === 2
           ? '함께 퀘스트: 중앙 홀로 돌아가기'
-          : '';
+          : S0.rq[1] === 1 && S0.pg < 3 && S0.scene === 'library'
+            ? `부탁: 풀이 쪽지 찾기 ${S0.pg} / 3`
+            : news()
+              ? '게시판에서 부탁을 확인해 보세요'
+              : '';
     $('quest2').hidden = !!B;
     $('quest').hidden = !!B;
     $('gold').textContent = `금화 ${S0.gold.toLocaleString()}`;
@@ -1619,7 +1646,8 @@ let S0;
     P.path = [];
     busy = true;
     facing(o);
-    const me = S0.name;
+    const me = S0.name,
+      chat = S0.q > 0 && !offer(); // 이야기가 끝난 뒤의 평범한 대화
     switch (o.id) {
       case 'owl':
         if (S0.q === 0) {
@@ -1679,6 +1707,25 @@ let S0;
               : '훌륭했네, {이름}. 뜻을 아는 마법사는 쉽게 길을 잃지 않지.',
             'smile',
           ]);
+        if (chat && S0.sl < 2) {
+          const c = await choose('<h2>매쓰로드 교장</h2><p>소매 끝에 검은 얼룩이 있어요.</p>', [
+            ['인사하고 물러나기', 0],
+            ['소매를 살펴보기', 1],
+          ]);
+          busy = true;
+          if (+c && !S0.sl++)
+            await say([
+              '매쓰로드 교장',
+              '음? 아, 이 얼룩 말인가. 별것 아닐세. 나이가 들면 이것저것 묻히는 법이지.',
+            ]);
+          else if (+c)
+            await say(
+              ['매쓰로드 교장', '…눈이 좋군. 아침에 책상에서 잉크병을 엎질렀다네. 그뿐일세.'],
+              ['에르미', '…책상? 서고에 있는 그 책상 말이지.'].map((x) =>
+                S0.q < 2 && x === '에르미' ? me : x,
+              ),
+            );
+        }
         break;
       case 'lumi':
         if (S0.q === 0) await say(['루미', '{이름}! 교장 선생님이 너를 찾으셨어. 먼저 다녀와.']);
@@ -1729,6 +1776,34 @@ let S0;
           return train();
         }
         break;
+      case 'board':
+        busy = false;
+        return board();
+      case 'desk':
+        if (S0.sl > 1 && !S0.tru.includes('ink')) {
+          await say(
+            [me, '펜과 종이는 있는데… 잉크병이 없어. 엎지른 자국도 없고.'],
+            [me, '그럼 소매의 얼룩은 어디서 묻은 거지?', 'sad'],
+          );
+          await truth('ink', '교장 선생님의 책상에는 잉크병이 없다.');
+        } else
+          await say([
+            me,
+            S0.tru.includes('ink')
+              ? '다시 봐도 잉크병은 없어.'
+              : '교장 선생님의 책상이야. 펜과 종이가 가지런히 놓여 있어.',
+          ]);
+        break;
+      case 'photo':
+        if (S0.tru.includes('photo')) await say([me, '하얀 자리는 여전히 하얗기만 해.']);
+        else {
+          await say(
+            [me, '30년 전 겨울 방학식 사진이야. 다들 웃고 있네. 가운데 젊은 선생님은… 매쓰로드 교장 선생님?'],
+            [me, '그런데 맨 앞줄 한 자리만 하얗게 비어 있어. 누가 서 있던 것처럼.'],
+          );
+          await truth('photo', '30년 전 사진에 한 사람의 자리가 하얗게 비어 있다.');
+        }
+        break;
       case 'shop':
         busy = false;
         return shop();
@@ -1775,6 +1850,35 @@ let S0;
         S0.q = 3;
         break;
       default:
+        if (o.w != null) {
+          const x = WORDS[o.w],
+            first = !S0.wd.includes(o.w);
+          if (first) {
+            S0.wd.push(o.w);
+            sfx.up();
+            burst(o.x, o.y - o.h * 0.6, ['#fff0b4', '#fff', '#b394d2'], 20);
+          }
+          await sheet(
+            `<h2>${x.n} <small>${x.h}</small></h2><p><b>${x.p}</b></p><p>${x.d}</p>${first ? `<p class="purse">뜻 카드 ${S0.wd.length} / ${WORDS.length}</p>` : ''}`,
+            '알겠어요',
+          );
+          if (first && S0.wd.length === WORDS.length) {
+            S0.gold += 80;
+            hud();
+            await sheet(
+              '<h2>뜻 카드를 모두 모았어요</h2><p>수학의 말은 모두 뜻에서 태어났어요. 모은 카드는 가방의 퀘스트에서 다시 볼 수 있어요.</p><p class="purse">금화 +80</p>',
+              '좋아요',
+            );
+          }
+        }
+        if (/^pg/.test(o.id)) {
+          S0.dead.push(o.id);
+          S0.pg++;
+          sfx.up();
+          burst(o.x, o.y - 8, ['#efe3c4', '#fff0b4'], 14);
+          float(`풀이 쪽지 ${S0.pg} / 3`, P.x, P.y - 78);
+          if (S0.pg === 3) await say([me, '석 장을 다 모았어. 게시판에서 순서를 맞춰 보자.', 'smile']);
+        }
         if (o.id.startsWith('book')) {
           const i = +o.id[4],
             t = TOPICS[S0.lv][i],
@@ -2062,6 +2166,8 @@ let S0;
   async function right(i, fast) {
     S0.ok++;
     S0.run++;
+    if (S0.rq[4] === 1 && S0.streak < 5 && ++S0.streak === 5)
+      hint('꺼지지 않는 빛을 완성했어요! 게시판으로 가세요');
     B.run++;
     S0.best = Math.max(S0.best, S0.run);
     sfx.ok();
@@ -2182,6 +2288,7 @@ let S0;
     S0.no++;
     B.bad++;
     S0.run = 0;
+    if (S0.streak < 5) S0.streak = 0;
     B.run = 0;
     B.hist = [];
     sfx.no();
@@ -2582,6 +2689,213 @@ let S0;
     ],
   };
 
+  /* ---------- 부탁 게시판과 숨은 퀘스트 ---------- */
+  async function truth(id, line) {
+    S0.tru.push(id);
+    sfx.up();
+    save();
+    await sheet(
+      `<h2>진실의 조각</h2><p>${line}</p><p>무엇을 뜻하는지는 아직 알 수 없어요. 가방의 퀘스트에 적어 두었어요.</p>`,
+      '기억해 두기',
+    );
+  }
+  async function board() {
+    for (;;) {
+      const rows = ERRAND.map((e, i) => {
+        const st = S0.rq[i],
+          open = e.need(S0),
+          ok = st === 1 && done(i),
+          lab =
+            st === 2
+              ? '끝냄'
+              : !open
+                ? '아직 못 맡음'
+                : !st
+                  ? '맡기'
+                  : ok
+                    ? '보상 받기'
+                    : e.go && (e.go !== 'order' || S0.pg > 2)
+                      ? '시작하기'
+                      : '하는 중';
+        return `<div class="${st === 2 || !open ? 'off' : ''}"><p><b>${e.n}</b><br>${e.by}<br>${st === 1 ? e.todo + (i === 1 ? ` ${S0.pg} / 3` : i === 4 ? ` ${S0.streak} / 5` : '') : e.d}<br><span class="cost">금화 ${e.gold}</span></p><button class="btn" data-r="${i}" ${/끝냄|아직|하는/.test(lab) ? 'disabled' : ''}>${lab}</button></div>`;
+      }).join('');
+      const c = await choose(
+        `<h2>부탁 게시판</h2><p>학교 사람들이 붙여 둔 부탁이에요.</p><div class="goods">${rows}</div>`,
+        [['나가기', -1]],
+      );
+      if (+c < 0) break;
+      const e = ERRAND[c];
+      if (!S0.rq[c]) S0.rq[c] = 1;
+      else if (done(+c)) {
+        S0.rq[c] = 2;
+        S0.gold += e.gold;
+        sfx.up();
+        hud();
+        save();
+        await sheet(
+          `<h2>${e.n} 완료</h2><p>${e.by}: "${e.bye}"</p><p class="purse">금화 +${e.gold}</p>`,
+          '고맙습니다',
+        );
+        if (ERRAND.every((_, i) => S0.rq[i] === 2))
+          await sheet(
+            "<h2>부탁을 모두 들어줬어요</h2><p>칭호 <b>'학교의 해결사'</b>를 얻었어요.</p>",
+            '뿌듯해요',
+          );
+        busy = false;
+      } else if (await { pair: potions, order: papers, scale: scales }[e.go]()) S0.rq['p' + c] = 1;
+      save();
+    }
+    hud();
+    save();
+  }
+  // 놀이 창. draw(창)가 그리고, 끝나면 end(true)를 부름
+  const play1 = (html, wire) =>
+    new Promise((done1) => {
+      choose(html, [['그만하기', 0]], (b) =>
+        wire(b, (v) => {
+          $('sheet').hidden = true;
+          busy = false;
+          done1(v);
+        }),
+      ).then(() => done1(false));
+    });
+  function potions() {
+    const l = [];
+    for (const p of shuf([...PAIRS[S0.lv]])) if (l.length < 4 && !l.some((x) => x[1] === p[1])) l.push(p);
+    const cards = shuf(l.flatMap((p, i) => p.map((t) => [i, t])));
+    let on = null,
+      left = 4;
+    return play1(
+      `<h2>뒤섞인 물약</h2><p>값이 같은 병 두 개를 차례로 누르세요.</p><div class="flask">${cards.map(([i, t]) => `<button class="btn" data-p="${i}">${optHTML(t)}</button>`).join('')}</div>`,
+      (b, end) =>
+        b.querySelectorAll('[data-p]').forEach(
+          (x) =>
+            (x.onclick = () => {
+              if (x === on) {
+                x.classList.remove('on');
+                on = null;
+                return;
+              }
+              if (!on) {
+                sfx.tap();
+                on = x;
+                x.classList.add('on');
+                return;
+              }
+              const y = on;
+              on = null;
+              y.classList.remove('on');
+              if (x.dataset.p !== y.dataset.p) return sfx.no();
+              sfx.ok();
+              for (const z of [x, y]) {
+                z.disabled = true;
+                z.classList.add('ok');
+              }
+              if (!--left) setTimeout(() => end(true), 600);
+            }),
+        ),
+    );
+  }
+  function papers() {
+    const s = pick(STEPS),
+      l = shuf(s.l.map((t, i) => [i, t]));
+    let next = 0;
+    return play1(
+      `<h2>흩어진 풀이 쪽지</h2><p>${T('$' + s.e + '$')}</p><p>먼저 할 일부터 차례로 누르세요.</p><div class="flask" style="grid-template-columns:1fr">${l.map(([i, t]) => `<button class="btn" data-p="${i}">${T(t)}</button>`).join('')}</div>`,
+      (b, end) =>
+        b.querySelectorAll('[data-p]').forEach(
+          (x) =>
+            (x.onclick = () => {
+              if (+x.dataset.p !== next) return sfx.no();
+              sfx.ok();
+              x.disabled = true;
+              x.classList.add('ok');
+              x.prepend(`${++next}. `);
+              if (next === 3) setTimeout(() => end(true), 700);
+            }),
+        ),
+    );
+  }
+  async function scales() {
+    for (let n = 0; n < 3; n++) {
+      // 양쪽 합이 같게 나눌 수 있는 추를 만듦
+      const k = 4 + n;
+      let w;
+      do {
+        const a = Array.from({ length: k - 1 }, () => 1 + ((Math.random() * (7 + n * 3)) | 0)),
+          half = 1 + ((Math.random() * (k - 2)) | 0),
+          d = a.slice(0, half).reduce((x, y) => x + y, 0) - a.slice(half).reduce((x, y) => x + y, 0);
+        w = [...a, Math.abs(d)];
+      } while (!w[k - 1] || w[k - 1] > 20 || new Set(w).size < k - 1);
+      w = shuf(w);
+      const side = w.map(() => 0); // 0 왼쪽, 1 오른쪽
+      const ok = await play1(
+        `<h2>기울어진 저울 ${n + 1} / 3</h2><p>추를 누르면 반대쪽으로 옮겨져요. 양쪽을 같게 하세요.</p><div class="pan"><div></div><div></div></div><p class="purse" id="eq"></p>`,
+        (b, end) => {
+          const pans = b.querySelectorAll('.pan > div');
+          const paint = () => {
+            const sum = [0, 1].map((s) => w.reduce((t, x, i) => t + (side[i] === s ? x : 0), 0));
+            pans.forEach((p, s) => {
+              p.innerHTML = w
+                .map((x, i) => (side[i] === s ? `<button class="btn" data-w="${i}">${x}</button>` : ''))
+                .join('');
+              p.style.transform = `translateY(${Math.max(-9, Math.min(9, (sum[s] - sum[1 - s]) * 0.7))}px)`;
+            });
+            $('eq').textContent =
+              `${sum[0]} ${sum[0] === sum[1] ? '=' : sum[0] > sum[1] ? '>' : '<'} ${sum[1]}`;
+            b.querySelectorAll('[data-w]').forEach(
+              (x) =>
+                (x.onclick = () => {
+                  sfx.tap();
+                  side[x.dataset.w] ^= 1;
+                  paint();
+                }),
+            );
+            if (sum[0] === sum[1]) {
+              sfx.ok();
+              b.querySelectorAll('[data-w]').forEach((x) => (x.disabled = true));
+              setTimeout(() => end(true), 900);
+            }
+          };
+          paint();
+        },
+      );
+      if (!ok) return false;
+    }
+    return true;
+  }
+  function questHTML() {
+    const row = (t, ok) => `<p class="quest ${ok ? 'done' : ''}">${t}</p>`,
+      main = [
+        '매쓰로드 교장에게 인사하기',
+        '루미를 만나 이야기 듣기',
+        '옛 서고에서 등호 조각 찾기',
+        '시계탑에 올라가 모순 이기기',
+      ];
+    return `<h3>1화. 사라진 등호</h3>${main.map((t, i) => (i <= S0.q ? row(t, i < 3 ? S0.q > i : S0.q > 4) : '')).join('')}${
+      S0.q >= 3 ? `<h3>함께 퀘스트</h3>${row('스승의 산책', S0.sq === 3)}` : ''
+    }${S0.q >= 5 ? `<h3>별빛 수련</h3>${row(`루미와 ${S0.tr}단계까지 돌파`, S0.tr >= 30)}` : ''}<h3>부탁 ${ERRAND.filter((_, i) => S0.rq[i] === 2).length} / ${ERRAND.length}</h3>${
+      ERRAND.map((e, i) =>
+        S0.rq[i]
+          ? row(
+              `${e.n}${S0.rq[i] === 1 ? `: ${done(i) ? '게시판에서 보상 받기' : e.todo}` : ''}`,
+              S0.rq[i] === 2,
+            )
+          : '',
+      ).join('') || '<p>중앙 홀 왼쪽 위의 게시판에서 맡을 수 있어요.</p>'
+    }<h3>뜻 카드 ${S0.wd.length} / ${WORDS.length}</h3>${WORDS.map((x, i) =>
+      S0.wd.includes(i) ? row(`<b>${x.n}</b> ${x.h}, ${x.p}<br>${x.d}`, 1) : row('아직 찾지 못했어요'),
+    ).join('')}<h3>진실의 조각 ${S0.tru.length}</h3>${
+      [
+        ['ink', '교장 선생님의 책상에는 잉크병이 없다.'],
+        ['photo', '30년 전 사진에 한 사람의 자리가 하얗게 비어 있다.'],
+      ]
+        .filter(([k]) => S0.tru.includes(k))
+        .map(([, t]) => row(t, 1))
+        .join('') || '<p>이상한 점을 스스로 알아채면 모을 수 있어요.</p>'
+    }`;
+  }
+
   /* ---------- 상점: 금화와 휘장이 모두 있어야 삼 ---------- */
   let shelf = 'w';
   async function shop() {
@@ -2693,7 +3007,7 @@ let S0;
       ];
     while (items.length < 8) items.push([]);
     return (
-      `<h2>가방</h2>${honor() ? `<p>칭호: <b>${honor()}</b></p>` : ''}<div class="row" id="tabs">${['소지품', '오답노트', '설정'].map((n, i) => `<button class="btn" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`).join('')}</div>` +
+      `<h2>가방</h2>${honor() ? `<p>칭호: <b>${honor()}</b></p>` : ''}<div class="row" id="tabs">${['소지품', '퀘스트', '오답노트', '설정'].map((n, i) => `<button class="btn" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`).join('')}</div>` +
       [
         `<div id="slots">${items.map(([k, n]) => `<div><canvas width="120" height="120" data-ic="${k || ''}"></canvas>${n || '&nbsp;'}</div>`).join('')}</div>${
           S0.books
@@ -2703,6 +3017,7 @@ let S0;
                 .join('')
             : '<p style="margin-top:12px">아직 읽은 뜻 책이 없어요. 옛 서고에서 찾을 수 있어요.</p>'
         }`,
+        questHTML(),
         S0.wrong
           .map(
             (w) =>
@@ -2745,7 +3060,7 @@ let S0;
           bag();
         }),
     );
-    if (tab !== 2) return;
+    if (tab !== 3) return;
     opts('hair2', hairOpts(), S0.hair, (v) => {
       S0.hair = +v;
       save();
