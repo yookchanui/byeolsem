@@ -86,17 +86,20 @@ let S0;
     // 이야기 전투에서 상대의 공격력 배수. 첫 전투는 순하고 레벨 4까지 빠르게, 그 뒤로는 천천히 세짐
     hurt: (rank, k) =>
       k === 'boss'
-        ? 1.25
+        ? 1.35
         : k === 'golem'
           ? 1.5
           : k === 'giant'
             ? 1
-            : Math.min(0.9 + 0.3 * rank, 2 + 0.06 * rank),
+            : Math.min(0.9 + 0.3 * rank, 2 + 0.06 * rank) * (rank < 2 ? 1 : k[0] === 'x' ? 0.95 : 1.12),
+    // 이야기 전투에서 상대의 체력 배수. 주문은 레벨마다 세지므로 몬스터도 함께 단단해짐 (희귀는 원래 체력이 높아 조금만)
+    tough: (rank, k) =>
+      k === 'boss' ? 1.4 : k === 'giant' ? 1 : 1 + (/^x|^giant|golem/.test(k) ? 0.04 : 0.1) * (rank - 1),
     heavy: 1.8, // 세 번째 차례마다 오는 센 공격
     flee: [0.6, 0.2], // 도망칠 확률, 실패할 때마다 더해지는 확률
     rare: 0.12, // 안개구름에서 희귀 몬스터가 나올 확률
     myth: 0.025, // 안개구름에서 이미 이긴 전설이 다시 나올 확률
-    rest: 0.2, // 이야기 전투에서 이긴 뒤 회복
+    rest: 0.15, // 이야기 전투에서 이긴 뒤 회복
   };
   /* ---------- 별빛 수련: 루미와 함께 한 단계씩 올라감. 단계의 내용은 번호로 정해져 다시 해도 같음 ---------- */
   // 몬스터의 성질. mul = 꿰뚫기, 감싸기, 되돌리기가 통하는 정도
@@ -104,7 +107,7 @@ let S0;
     null,
     { n: '껍질', d: '꿰뚫기가 절반만 통하고, 감싸기에 약해요', mul: [0.5, 1.4, 1] },
     { n: '안개', d: '감싸기가 절반만 통하고, 되돌리기에 약해요', mul: [1, 0.5, 1.4] },
-    { n: '뿌리', d: '차례마다 체력을 조금 회복해요', mul: [1.15, 1, 1], heal: 0.07 },
+    { n: '뿌리', d: '차례마다 체력을 조금 회복해요', mul: [1.15, 1, 1], heal: 0.05 },
     { n: '성난', d: '센 공격을 두 차례마다 해요', mul: [1, 1.15, 1], quick: 1 },
   ];
   const TWIST = {
@@ -126,8 +129,8 @@ let S0;
         ? [n % 10 === 0 ? 'boss' : ['giantC', 'giantS'][((n - 5) / 10) % 2]]
         : Array.from({ length: cnt }, (_, i) => KINDS[(n * 5 + i * 2 + ((n / 4) | 0)) % 6]),
       tr = n < 3 ? null : TRAIT[(n + ((n / 5) | 0)) % 5],
-      hpx = (0.8 + 0.09 * n) * RULE.crowd[cnt - 1],
-      atx = (0.9 + 0.07 * n) * RULE.crowd[cnt - 1];
+      hpx = (0.95 + 0.1 * n) * RULE.crowd[cnt - 1],
+      atx = (1.1 + 0.075 * n) * RULE.crowd[cnt - 1];
     return {
       n,
       ks,
@@ -314,11 +317,11 @@ let S0;
     sig: { n: '시그', d: '힘을 모아 세 번째 정답마다 2.5배로 공격해요', gold: 6500, badge: [4, 4], ready: 1 },
   };
   const ARENA = [
-    { n: '브론즈', lv: 1, fee: 0, gold: 12, hp: 1, at: 1 },
-    { n: '실버', lv: 3, fee: 15, gold: 20, hp: 1.7, at: 1.3 },
-    { n: '골드', lv: 5, fee: 35, gold: 32, hp: 2.6, at: 1.7 },
-    { n: '플래티넘', lv: 8, fee: 70, gold: 48, hp: 3.8, at: 2.2 },
-    { n: '다이아몬드', lv: 11, fee: 120, gold: 72, hp: 5.2, at: 2.7 },
+    { n: '브론즈', lv: 1, fee: 0, gold: 12, hp: 1.1, at: 1.1 },
+    { n: '실버', lv: 3, fee: 15, gold: 20, hp: 1.9, at: 1.45 },
+    { n: '골드', lv: 5, fee: 35, gold: 32, hp: 2.9, at: 1.9 },
+    { n: '플래티넘', lv: 8, fee: 70, gold: 48, hp: 4.2, at: 2.4 },
+    { n: '다이아몬드', lv: 11, fee: 120, gold: 72, hp: 5.6, at: 2.85 },
   ];
   const STEP = [1, 1.5, 2.5]; // 1·2·3번째 상대의 상금 배수
   // 저장 칸 3개. 첫 칸은 예전부터 쓰던 이름이라 하던 저장이 그대로 이어짐
@@ -2765,7 +2768,7 @@ let S0;
         gap,
         foes: ks.map((k, i) => {
           const m = o.ms?.[i] || o.m || MOB[k],
-            hp = Math.round(o.ms ? m.hp : (m.hp + (o.again ? S0.rank * 5 : 0)) * cut),
+            hp = Math.round(o.ms ? m.hp : m.hp * cut * (o.ar || o.fog?.still ? 1 : RULE.tough(S0.rank, k))),
             [dx, dy] = (k0 && ks.length > 2 ? LAIR : k0 ? [[-26, 4]] : SPOT[ks.length - 1])[i];
           return {
             k,
