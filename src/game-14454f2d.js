@@ -54,10 +54,29 @@ let S0;
       tr: { n: '빛나는 수정', d: '차례마다 체력을 조금 회복해요', mul: [0.9, 1, 1.15], heal: 0.05 },
     },
     giant: { n: '머쉬룸 타이탄', hp: 1600, at: 40, xp: 80, gold: 40, t: 168 },
-    giantS: { n: '거대 빼기 슬라임', hp: 140, at: 11, xp: 60, gold: 0, t: 92 },
-    giantC: { n: '거대 괄호 게', hp: 150, at: 13, xp: 70, gold: 0, t: 134 },
+    giantS: { n: '거대 빼기 슬라임', hp: 140, at: 11, xp: 60, gold: 45, t: 92 },
+    giantC: { n: '거대 괄호 게', hp: 150, at: 13, xp: 70, gold: 45, t: 134 },
     boss: { n: '모순', hp: 230, at: 13, xp: 80, gold: 60, t: 128 },
   };
+  // 보랏빛 마법에 씐 몬스터 (희귀). 본래 몬스터보다 세고, 차례마다 체력을 조금 회복함
+  for (const k of ['slime', 'shroom', 'hedge', 'crab', 'beetle', 'crane']) {
+    const m = MOB[k];
+    MOB['x' + k] = {
+      ...m,
+      n: '녹스 ' + m.n,
+      hp: Math.round(m.hp * 1.5),
+      at: m.at * 1.2,
+      xp: m.xp * 2,
+      gold: m.gold * 3,
+      tr: {
+        mul: [1, 1, 1],
+        ...m.tr,
+        n: '녹스의 기운',
+        d: (m.tr ? m.tr.d + '. ' : '') + '차례마다 체력을 조금 회복해요',
+        heal: 0.04,
+      },
+    };
+  }
   /* 전투 규칙. 숫자를 바꾸면 난이도가 크게 달라집니다 */
   const RULE = {
     fast: 1.25, // 빛이 남았을 때 맞히면
@@ -75,7 +94,8 @@ let S0;
             : Math.min(0.9 + 0.3 * rank, 2 + 0.06 * rank),
     heavy: 1.8, // 세 번째 차례마다 오는 센 공격
     flee: [0.6, 0.2], // 도망칠 확률, 실패할 때마다 더해지는 확률
-    rare: 0.1, // 다시 생긴 구름에서 희귀 몬스터가 나올 확률
+    rare: 0.12, // 안개구름에서 희귀 몬스터가 나올 확률
+    myth: 0.025, // 안개구름에서 이미 이긴 전설이 다시 나올 확률
     rest: 0.2, // 이야기 전투에서 이긴 뒤 회복
   };
   /* ---------- 별빛 수련: 루미와 함께 한 단계씩 올라감. 단계의 내용은 번호로 정해져 다시 해도 같음 ---------- */
@@ -354,6 +374,7 @@ let S0;
     streak: 0, // '꺼지지 않는 빛'을 맡은 뒤 이어서 맞힌 수
     sl: 0, // 교장의 소매를 살펴본 횟수
     tru: [], // 진실의 조각
+    dr: {}, // 받은 도감 보상
     mb: {}, // 몬스터 도감 { 이름표: 이긴 횟수 }. 만나기만 했으면 0
     qk: 0, // 학교가 흔들린 사건을 겪었는지
     rg: 0, // 서고에서 뿌리가 솟는 장면을 봤는지
@@ -366,11 +387,17 @@ let S0;
   let mode = 'title',
     busy = false,
     B = null;
-  const maxHp = () => Math.round((60 + S0.rank * 10 + (S0.tr >= 10 ? 10 : 0)) * (S0.house === 2 ? 0.85 : 1));
+  const maxHp = () =>
+    Math.round(
+      (60 + S0.rank * 10 + (S0.tr >= 10 ? 10 : 0) + (S0.dr['1m'] ? 10 : 0)) * (S0.house === 2 ? 0.85 : 1),
+    );
   // 상점 진열 순서: 살 수 있는 전용 무기, 일반 무기, 그림을 기다리는 전용 무기
   const wrank = (x) => (x.h == null ? 1 : x.ready ? 2 : 0);
   const needUlt = () => HOUSE[S0.house].need - (S0.house === 2 && WEAPON[S0.wp].ult ? 1 : 0);
-  const honor = () => (S0.rq && ERRAND.every((_, i) => S0.rq[i] === 2) ? '학교의 해결사' : '') || rise();
+  const honor = () =>
+    (S0.dr['1a'] ? '안개 수집가' : '') ||
+    (S0.rq && ERRAND.every((_, i) => S0.rq[i] === 2) ? '학교의 해결사' : '') ||
+    rise();
   const rise = () => (S0.tr >= 30 ? '루미의 단짝' : S0.tr >= 20 ? '별빛 수련생' : '');
   const save = () => {
     if (mode !== 'play') return;
@@ -427,7 +454,8 @@ let S0;
   function rewind() {
     const d = lastPoint() || { ...S0, u: SC[S0.scene].spawn[0], v2: SC[S0.scene].spawn[1] },
       keep = {};
-    for (const k of ['wrong', 'weak', 'ok', 'no', 'best', 'lv', 'mv', 'sv', 'hair', 'mb']) keep[k] = S0[k];
+    for (const k of ['wrong', 'weak', 'ok', 'no', 'best', 'lv', 'mv', 'sv', 'hair', 'mb', 'dr'])
+      keep[k] = S0[k];
     S0 = { ...fresh(), ...d, ...keep };
     S0.hp = maxHp();
     lastSig = sig();
@@ -1796,8 +1824,26 @@ let S0;
       [lo, hi] = again ? [1, 3] : at.fog,
       n = lo + ((Math.random() * (hi - lo + 1)) | 0),
       pool = KINDS.slice(0, [1, 1, 3, 6][Math.min(3, S0.books)]);
-    if (again && S0.q >= 3 && Math.random() < RULE.rare)
-      return { id: o.id, fog: o, again: 0, foes: ['golem'] };
+    const one = { id: at.id, fog: o, again, step: !!left },
+      luck = Math.random(),
+      // 전설은 이야기에서 먼저 이겨야 구름에도 나타남
+      myth = [S0.sq === 3 && 'giant', S0.q >= 5 && 'boss'].filter(Boolean);
+    if (luck < RULE.myth && myth.length) {
+      const k = pick(myth),
+        m = MOB[k];
+      if (k === 'giant') ROOTS.load();
+      return {
+        ...one,
+        again: 0,
+        foes: [k],
+        ms: [{ ...m, hp: 330 + S0.rank * 20, at: 18 + S0.rank * 0.5, xp: 150, gold: 250 }],
+      };
+    }
+    if (luck < RULE.myth + RULE.rare && S0.books > 1) {
+      const l = pool.map((k) => 'x' + k);
+      if (S0.q >= 3) l.push('golem', 'giantC', 'giantS');
+      return { ...one, again: 0, foes: [pick(l)] };
+    }
     return { id: at.id, fog: o, again, step: !!left, foes: Array.from({ length: n }, () => pick(pool)) };
   }
   const burst = (x, y, cs, n = 22) => {
@@ -2713,13 +2759,14 @@ let S0;
     $('fade').classList.add('dark');
     await fade(() => {
       const gap = Math.min((W / sBase) * 0.42, 190);
+      const k0 = ks.includes('giant');
       B = {
         o,
         gap,
         foes: ks.map((k, i) => {
           const m = o.ms?.[i] || o.m || MOB[k],
             hp = Math.round(o.ms ? m.hp : (m.hp + (o.again ? S0.rank * 5 : 0)) * cut),
-            [dx, dy] = (ks.includes('giant') ? LAIR : SPOT[ks.length - 1])[i];
+            [dx, dy] = (k0 && ks.length > 2 ? LAIR : k0 ? [[-26, 4]] : SPOT[ks.length - 1])[i];
           return {
             k,
             m,
@@ -2787,11 +2834,9 @@ let S0;
     foeBar();
     hud();
     float(
-      ks.includes('giant')
-        ? '전설의 머쉬룸 타이탄이 나타났다!'
-        : ks.length > 1
-          ? `몬스터 ${ks.length}마리가 튀어나왔다!`
-          : B.now.m.n + (o.mob === 'boss' ? '이 막아섰다!' : ' 등장!'),
+      ks.length > 1 && !ks.includes('giant')
+        ? `몬스터 ${ks.length}마리가 튀어나왔다!`
+        : sub1(B.now.m.n) + (o.mob === 'boss' ? ' 막아섰다!' : ' 나타났다!'),
       P.x + B.gap / 2,
       up(112),
       '#f5dfa6',
@@ -2847,6 +2892,8 @@ let S0;
     busy = true;
     menuSp();
   }
+  // 받침에 맞춰 '이'나 '가'를 붙임
+  const sub1 = (s) => s + ((s.charCodeAt(s.length - 1) - 0xac00) % 28 ? '이' : '가');
   const alive = () => B.foes.filter((f) => f.hp > 0);
   // 마법이 나오는 지팡이 끝, 상대의 [가운데 x, 가운데 y, 발 y]
   const tip = () => (SHIELD(S0.wp) ? [P.x + 25, up(27)] : [P.x + 22, up(46)]);
@@ -3536,7 +3583,10 @@ let S0;
       sum = (k) => Math.max(1, Math.round(B.foes.reduce((s, f) => s + (f.m[k] || 0), 0) * cut)),
       xp = sum('xp') * (S0.clover ? 2 : 1);
     S0.clover = 0;
+    const had = gifts();
     for (const f of B.foes) S0.mb[f.k] = (S0.mb[f.k] || 0) + 1;
+    if (!had && gifts())
+      setTimeout(() => float('도감 보상을 받을 수 있어요!', P.x, P.y - 84, '#ffe0a0', 15), 5200);
     B.gone = 1;
     burst(ex(), ey(28), ['#fff0a8', '#f7a3c0', '#6cc3cf', '#fff6e0'], 44);
     show(0);
@@ -4309,7 +4359,7 @@ let S0;
     },
     golem: {
       d: '별빛이 오랫동안 굳어 생긴 희귀한 골렘이에요. 이기면 금화를 많이 줘요.',
-      h: '걷어 냈던 안개구름이 다시 생기면, 그 속에서 아주 가끔 나와요.',
+      h: '등호 조각을 찾은 뒤, 안개구름에서 가끔 나와요.',
       rare: 1,
     },
     giant: {
@@ -4323,16 +4373,41 @@ let S0;
       myth: 1,
     },
     giantC: {
-      drill: 1,
       d: '괄호 속에 괄호를 겹겹이 지고 커진 게예요. 가장 안쪽부터 차근차근 풀어야 해요.',
-      h: '1화를 마친 뒤, 루미와 하는 별빛 수련 5단계에서 기다려요.',
+      h: '안개구름에서 가끔 나와요. 1화를 마친 뒤 별빛 수련 5단계에도 있어요.',
+      rare: 1,
     },
     giantS: {
-      drill: 1,
       d: '빼고 또 빼도 줄지 않는 슬라임이에요. 음수를 빼면 오히려 커지거든요.',
-      h: '별빛 수련 15단계에서 기다려요.',
+      h: '안개구름에서 가끔 나와요. 1화를 마친 뒤 별빛 수련 15단계에도 있어요.',
+      rare: 1,
     },
+    xslime: { d: '보랏빛 마법에 씐 슬라임이에요. 빼앗은 기운으로 제 몸을 채워요.', rare: 1 },
+    xshroom: { d: '보랏빛 마법에 씐 버섯이에요. 뿌리가 어디로 뻗는지 저도 몰라요.', rare: 1 },
+    xhedge: { d: '보랏빛 마법에 씐 고슴도치예요. 가시를 멈추지 못하고 계속 더해요.', rare: 1 },
+    xcrab: { d: '보랏빛 마법에 씐 게예요. 괄호를 열기만 하고 닫는 법을 잊었어요.', rare: 1 },
+    xbeetle: { d: '보랏빛 마법에 씐 딱정벌레예요. 0으로도 나누려고 해서 큰일이에요.', rare: 1 },
+    xcrane: { d: '보랏빛 마법에 씐 두루미예요. 중심을 잃어 원이 자꾸 어긋나요.', rare: 1 },
   };
+  // 화마다 등급별로 모두 이기면 받는 보상. 다음 화의 몬스터에는 DEX에 ep: 2처럼 적음
+  const GRADE = [
+    {
+      k: 'c',
+      n: '일반',
+      f: (x) => !x.rare && !x.myth,
+      gold: 200,
+      it: ['candy', 3],
+      t: '금화 200, 별사탕 3개',
+    },
+    { k: 'r', n: '희귀', f: (x) => x.rare, gold: 600, it: ['clover', 3], t: '금화 600, 네잎 수첩 3개' },
+    { k: 'm', n: '전설', f: (x) => x.myth, gold: 1000, hp: 10, t: '금화 1,000, 최대 체력 +10' },
+  ];
+  const SET = { k: 'a', n: '도감 완성', gold: 1000, t: "칭호 '안개 수집가', 금화 1,000" };
+  const DEXP = [1]; // 도감이 열린 화
+  const team = (ep, gr) => Object.keys(DEX).filter((k) => (DEX[k].ep || 1) === ep && (!gr || gr.f(DEX[k])));
+  const full = (ep, gr) => team(ep, gr.f && gr).every((k) => S0.mb[k] > 0);
+  const gift = (ep, gr) => full(ep, gr) && !S0.dr[ep + gr.k];
+  const gifts = () => DEXP.some((ep) => [...GRADE, SET].some((gr) => gift(ep, gr)));
   let dex = null;
   const owned = (k) => (k === 'comma' ? S0.q >= 2 : S0.pts.includes(k));
   function dexHTML() {
@@ -4347,26 +4422,29 @@ let S0;
       on = m ? dex in S0.mb : owned(dex),
       about = m
         ? on
-          ? `${DEX[dex].d}</p><p>${m.tr ? `<b>${m.tr.n}</b> ${m.tr.d}<br>` : ''}이긴 횟수 <b>${S0.mb[dex]}</b>번`
-          : DEX[dex].h
+          ? `${DEX[dex].d}</p><p>${m.tr ? `<b>${m.tr.n}</b> ${m.tr.d}<br>` : ''}${S0.mb[dex] ? `이긴 횟수 <b>${S0.mb[dex]}</b>번` : '<b>아직 이기지 못했어요</b>'}`
+          : DEX[dex].h || '보랏빛 마법에 씌어 모습이 달라진 몬스터예요. 안개구름에서 가끔 나와요.'
         : on
           ? `${PET[dex].d}</p><p>${S0.pt === dex ? '지금 함께 다니고 있어요.' : '상점에서 바꿔 데려갈 수 있어요.'}`
           : dex === 'comma'
             ? '루미를 만나면 함께해요.'
             : `메르카의 상점에서 기다리고 있어요.</p><p>${PET[dex].d}`;
     return `<div id="dexcard"${m && DEX[dex].myth ? ' class="myth"' : ''}><canvas width="264" height="264" data-shape="${dex}" data-on="${on ? 1 : ''}"></canvas><div><h3>${on ? (m || PET[dex]).n : '???'}${m && DEX[dex].myth ? ' <em class="myth">전설</em>' : m && DEX[dex].rare ? ' <em>희귀</em>' : ''}</h3><p>${about}</p></div></div>
-${[
-  ['전설의 몬스터', (x) => x.myth, ' myth'],
-  ['안개구름 몬스터', (x) => !x.myth && !x.drill, ''],
-  ['별빛 수련 몬스터', (x) => x.drill, ''],
-]
-  .map(([t, f, c]) => {
-    const l = ms.filter((k) => f(DEX[k]));
-    return `<h3>${t} <small>${l.filter((k) => k in S0.mb).length} / ${l.length}</small></h3><div class="dexs${c}">${l.map((k) => cell(k, k in S0.mb)).join('')}</div>`;
-  })
-  .join('')}
+${DEXP.map((ep) => {
+  const row = (gr, l) => {
+    const n = l.filter((k) => S0.mb[k] > 0).length,
+      got1 = S0.dr[ep + gr.k];
+    return `<div class="prize${got1 ? ' got' : ''}"><span><b>${gr.f ? '모두 이기면' : ep + '화 도감을 완성하면'}</b> ${gr.t}</span>${got1 ? '<i>받았어요</i>' : gift(ep, gr) ? `<button class="btn" data-gift="${ep}${gr.k}">받기</button>` : `<i>${n} / ${l.length}</i>`}</div>`;
+  };
+  return `<h3 class="ep">${ep}화 도감</h3>${row(SET, team(ep))}${[GRADE[2], GRADE[1], GRADE[0]]
+    .map((gr) => {
+      const l = team(ep, gr);
+      return `<h3>${gr.n} <small>${{ m: '이야기의 보스. 이긴 뒤에는 안개구름에서도 아주 드물게', r: '안개구름에서 가끔', c: '안개구름에서 자주' }[gr.k]}</small></h3><div class="dexs${gr.k === 'm' ? ' myth' : gr.k === 'r' ? ' rare' : ''}">${l.map((k) => cell(k, k in S0.mb)).join('')}</div>${row(gr, l)}`;
+    })
+    .join('')}`;
+}).join('')}
 <h3>펫 <small>${got.length} / ${ps.length}</small></h3><div class="dexs">${ps.map((k) => cell(k, owned(k))).join('')}</div>
-<p class="aid">${met.length === ms.length ? '1화의 몬스터를 모두 만났어요! ' : ''}2화가 열리면 새로운 몬스터와 펫이 더해져요.</p>`;
+<p class="aid">2화가 열리면 2화 도감이 새로 펼쳐져요.</p>`;
   }
   // 그림을 칸에 꽉 차게. 아직 못 만났으면 검은 그림자로
   const BOX = {};
@@ -4422,7 +4500,7 @@ ${[
       `<h2>가방</h2><p>${HOUSE[S0.house].on} <b>${HOUSE[S0.house].n}</b> ${HOUSE[S0.house].k}<br>${LOOK[S0.hair].n}의 특성 <b>${LOOK[S0.hair].tn}</b>: ${LOOK[S0.hair].td}</p>${honor() ? `<p>칭호: <b>${honor()}</b></p>` : ''}<div class="row" id="tabs">${[
         [0, '소지품'],
         [1, '퀘스트'],
-        [4, '도감'],
+        [4, gifts() ? '도감 !' : '도감'],
         [2, '오답'],
         [3, '설정'],
       ]
@@ -4518,6 +4596,24 @@ ${[
       home();
     };
     document.querySelectorAll('[data-shape]').forEach(shape);
+    document.querySelectorAll('[data-gift]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const ep = parseInt(b.dataset.gift),
+            gr = [...GRADE, SET].find((x) => x.k === b.dataset.gift.slice(-1));
+          if (!gift(ep, gr)) return;
+          S0.dr[ep + gr.k] = 1;
+          S0.gold += gr.gold;
+          if (gr.it) S0.it[gr.it[0]] = Math.min(9, (S0.it[gr.it[0]] || 0) + gr.it[1]);
+          if (gr.hp) S0.hp += gr.hp;
+          sfx.up();
+          hud();
+          save();
+          const y = document.querySelector('#sheet .in').scrollTop;
+          bag();
+          document.querySelector('#sheet .in').scrollTop = y;
+        }),
+    );
     document.querySelectorAll('[data-dex]').forEach(
       (b) =>
         (b.onclick = () => {
@@ -4851,7 +4947,22 @@ ${[
   };
   window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
   if (location.hash === '#test')
-    window.__t = { stageOf, ally, S: () => S0, P, B: () => B, route, go, fight, say, build, SC, objs, quake }; // 자동 점검용
+    window.__t = {
+      stageOf,
+      ally,
+      S: () => S0,
+      P,
+      B: () => B,
+      route,
+      go,
+      fight,
+      say,
+      build,
+      SC,
+      objs,
+      quake,
+      ambush,
+    }; // 자동 점검용
   const loadNote = () => {
     const l = imgState(),
       e = $('load');

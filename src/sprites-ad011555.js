@@ -139,6 +139,22 @@ function petDraw(o) {
 // 몬스터는 받은 방향(왼쪽)만 씁니다. 모순의 ≠, 버섯의 √가 뒤집히면 안 되므로 flip을 주지 마세요
 function mob(k, mad, atk) {
   if (k === 'boss') halo(0, -58, 84, mad ? '#e0607c77' : '#5c4f7c66');
+  if (k[0] === 'x') {
+    // 마법에 씐 몬스터를 감도는 보랏빛
+    const h = FIELD[k].h * 0.5;
+    halo(0, -h, h * 1.9, '#a24dff' + ((95 + 45 * Math.sin(now * 2.6)) | 0).toString(16));
+    for (let i = 0; i < 8; i++) {
+      const t = (now * 0.35 + i * 0.125) % 1;
+      Magic.glow(
+        Math.sin(i * 2.4 + now) * h * 0.95,
+        4 - t * h * 2.5,
+        5,
+        '#c77dff',
+        Math.sin(t * Math.PI) * 0.9,
+      );
+    }
+    g.globalAlpha = 1;
+  }
   const s = Math.sin(now * 3);
-  sprite(k, { lean: atk ? -0.09 : 0, sq: k === 'slime' ? s * 0.045 : s * 0.01 });
+  sprite(k, { lean: atk ? -0.09 : 0, sq: /slime$/.test(k) ? s * 0.045 : s * 0.01 });
 }
