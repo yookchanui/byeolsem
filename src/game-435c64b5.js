@@ -2032,7 +2032,7 @@ let S0;
         if (who !== S0.name) cast[0] = who;
         moods[who === S0.name ? 'me' : who] = md || '';
         n.textContent = who;
-        const txt = line.replaceAll('{이름}', S0.name);
+        const txt = (Array.isArray(line) ? line[S0.hair] : line).replaceAll('{이름}', S0.name);
         let i = 0,
           full = false;
         const end = () => {
@@ -2126,7 +2126,15 @@ let S0;
       air(1.4, 180, 60, 0.5);
       await wait(900);
       await say(
-        [S0.name, '바닥이 흔들려요! 저게 전부… 뿌리예요?'],
+        [
+          S0.name,
+          [
+            '으악, 바닥이! 저게 전부 뿌리예요?',
+            '바닥이 울려요. …저게 전부 한 뿌리예요.',
+            '우와, 저게 전부 뿌리예요? 어디까지 이어진 거지?',
+            '하하… 저게 전부 뿌리라고요? 판이 크네요.',
+          ],
+        ],
         ['매쓰로드 교장', '벌써 여기까지 뻗었군. 뿌리를 따라가세. 가장 굵게 엉킨 곳에 그 녀석이 있을 게야.'],
       );
       busy = false;
@@ -2159,7 +2167,15 @@ let S0;
               '매쓰로드 교장',
               '그런데 어젯밤, 시계탑에 걸려 있던 커다란 등호가 사라졌네. 두 줄이 몽땅 말이야!',
             ],
-            [me, '등호가 없으면 어떻게 되는데요?'],
+            [
+              me,
+              [
+                '그거 큰일 아니에요? 제가 찾아올게요!',
+                '등호가 없으면… 어떻게 되는 건가요?',
+                '등호가 사라져요? 그럼 어떻게 되는데요?',
+                '등호가 사라졌다고요? 얘기가 재밌어지는데요.',
+              ],
+            ],
             ['매쓰로드 교장', '같은 것을 같다고 말할 수 없게 되지. 벌써 아이들 주문이 전부 헛돌고 있다네.'],
             [
               '매쓰로드 교장',
@@ -2175,7 +2191,15 @@ let S0;
         } else if (offer()) {
           await say(
             ['매쓰로드 교장', '마침 잘 왔네. 자네, 잠깐 이 늙은이와 산책하지 않겠나?', 'smile'],
-            [me, '산책이요?'],
+            [
+              me,
+              [
+                '좋아요! 어디로 가요?',
+                '…산책, 이요?',
+                '산책이요? 저 산책 좋아해요!',
+                '교장 선생님이랑 산책이라. 나쁘지 않네요.',
+              ],
+            ],
             [
               '매쓰로드 교장',
               '옛 서고 바닥이 밤새 갈라졌네. 아주 오래 묵은 버섯이 깨어나, 거대한 뿌리로 책장을 밀어내고 있어. 학생들이 다치기 전에 막아야 하네.',
@@ -2328,7 +2352,7 @@ let S0;
           S0.met3 = 1;
           await say(
             ['토비', '앗, 가까이 오지 마! 이거 지금 터질지도… 아, 괜찮다. 연기만 났네.'],
-            [me, '너는 누구야?'],
+            [me, ['야, 너 누구야!', '…너는 누구지?', '안녕? 너는 누구야?', '못 보던 얼굴인데. 너는 누구야?']],
             [
               '토비',
               '토비! 실험을 아주 좋아하는 1학년이야. 참, 메르카 아줌마네 물약 이름표… 그거 내가 섞은 거 비밀이다?',
@@ -2400,7 +2424,16 @@ let S0;
         sfx.up();
         burst(o.x, o.y - 30, ['#ffe08a', '#fff6e0', '#b394d2'], 34);
         await say(
-          [me, '찾았다! 등호의 첫 번째 줄이야.', 'smile'],
+          [
+            me,
+            [
+              '찾았다! 등호의 첫 번째 줄이야!',
+              '찾았어. 등호의 첫 번째 줄.',
+              '여기 있었구나! 등호의 첫 번째 줄이야!',
+              '빙고. 등호의 첫 번째 줄, 내가 가져간다.',
+            ],
+            'smile',
+          ],
           ['에르미', '잘했어! 그런데 한 줄만 있으니까 빼기처럼 보여. 나머지 한 줄은 시계탑에 있을 거야!'],
         );
         S0.q = 3;
@@ -2480,7 +2513,16 @@ let S0;
           '에르미',
           '모순(矛盾)은 창 모, 방패 순! 뭐든 뚫는 창과 뭐든 막는 방패는 함께 있을 수 없다는 이야기에서 나온 말이야!',
         ],
-        [S0.name, '둘 다 참일 수는 없어. 등호를 돌려줘! 루미도 네가 등호를 쪼개는 걸 봤대.', 'brave'],
+        [
+          S0.name,
+          [
+            '둘 다 참일 수는 없어. 당장 등호를 돌려줘! 루미도 네가 쪼개는 걸 봤대!',
+            '둘 다 참일 수는 없어. 등호를 돌려줘. 루미가 네가 쪼개는 걸 봤다고 했어.',
+            '둘 다 참일 수는 없잖아! 등호를 돌려줘. 루미도 네가 쪼개는 걸 봤대.',
+            '둘 다 참이라니, 속임수가 서투르네. 등호를 돌려줘. 루미가 다 봤거든.',
+          ],
+          'brave',
+        ],
         ['모순', '…루미. 그 아이가, 무사히 있단 말이냐.'],
         ['모순', '아니, 됐다. 그렇다면 더더욱 돌려줄 수 없다. 덤벼라!', 'mad'],
       );
@@ -2593,7 +2635,15 @@ let S0;
           '매쓰로드 교장',
           '이 녀석의 뿌리가 서고 바닥을 다 헤집어 놓았다네. 제곱해도 끝이 보이지 않는 뿌리지.',
         ],
-        [S0.name, '저렇게 큰 걸 어떻게 이겨요?'],
+        [
+          S0.name,
+          [
+            '엄청 크네… 그래도 해 볼게요!',
+            '정면으로는 어려워요. 방법이 있나요?',
+            '이렇게 큰 버섯은 처음 봐요! 어떻게 이겨요?',
+            '크긴 크네요. 그래도 질 생각은 없어요.',
+          ],
+        ],
         [
           '매쓰로드 교장',
           '자네가 바르게 맞히면 내가 뒤를 잇겠네. 세 번 이어서 맞히면… 증명을 끝내 주지.',
@@ -2883,7 +2933,10 @@ let S0;
     let t0 = performance.now();
     const f = $('fight'),
       rush = B.o.tr?.rule === 'quick',
-      lim = (rush ? 20000 : 30000) * (S0.pt === 'pi' && S0.q >= 2 ? 1.5 : 1);
+      lim =
+        (rush ? 20000 : 30000) *
+        (S0.pt === 'pi' && S0.q >= 2 ? 1.5 : 1) *
+        (S0.hair === 1 && !rush ? 1.25 : 1);
     f.innerHTML = `<div id="glow" title="빛이 남아 있을 때 맞히면 1.25배"><i></i></div>${drill ? `<p class="aid">약한 단원 연습: ${t.n}</p>` : ''}<p id="q">${T(q.q)}</p><div id="opts">${q.o.map((o, k) => `<button class="btn" data-k="${k}">${optHTML(o)}</button>`).join('')}</div>${helper()}${
       B.left > 0 && haveIt('ask').length
         ? `<div class="row" id="its">${haveIt('ask')
@@ -3016,6 +3069,11 @@ let S0;
     d *= B.amp;
     B.amp = 1;
     if (fast) d *= RULE.fast;
+    if (S0.hair === 0 && B.slip) {
+      d *= 1.3;
+      float('오뚝이!', P.x, up(102), '#ffd9a0', 14);
+    }
+    B.slip = 0;
     const w0 = WEAPON[S0.wp],
       ult = B.go;
     if (link && w0.chain) d *= 1 + w0.chain;
@@ -3141,6 +3199,7 @@ let S0;
   function wrong(i, q, mine) {
     S0.no++;
     B.bad++;
+    B.slip = 1;
     S0.run = 0;
     if (S0.streak < 5) S0.streak = 0;
     B.run = 0;
@@ -3158,6 +3217,7 @@ let S0;
     $('fb').lastChild.onclick = async () => {
       show(0);
       if (B.o.tr?.rule === 'clean') return lose();
+      float(LOOK[S0.hair].no, P.x + 10, up(96), '#fff6e0', 14);
       await hitMe(1);
       return after();
     };
@@ -3230,6 +3290,7 @@ let S0;
     if (S0.house === 0) d *= 1.1;
     if (S0.house === 1) d *= 0.85 - (WEAPON[S0.wp].cut || 0);
     if (S0.pt === 'pi' && S0.q >= 2) d *= 0.85;
+    if (S0.hair === 3 && big) d *= 0.75;
     if (B.shield) {
       d *= 0.3;
       B.shield = 0;
@@ -3288,6 +3349,7 @@ let S0;
     setTune('none');
     if (!Music.sting('victory', S0.sv / 7)) sfx.up();
     $('win').hidden = false;
+    float(LOOK[S0.hair].ok, P.x + 10, up(66), '#fff6e0', 14);
     S0.xp += xp;
     await wait(700);
     const coin = o.ar ? 0 : (o.gold ?? sum('gold'));
@@ -3299,7 +3361,8 @@ let S0;
     if (o.fog) o.fog.back = now + 25;
     if (o.id !== 'spar' && !o.ar && !S0.dead.includes(o.id)) S0.dead.push(o.id);
     if (o.id === 'giant') S0.sq = 2;
-    if (!o.ar) S0.hp = Math.min(maxHp(), S0.hp + Math.ceil(maxHp() * RULE.rest));
+    if (!o.ar)
+      S0.hp = Math.min(maxHp(), S0.hp + Math.ceil(maxHp() * (S0.hair === 2 ? RULE.rest * 1.75 : RULE.rest)));
     while (S0.xp >= S0.rank * 30) {
       S0.xp -= S0.rank * 30;
       S0.rank++;
@@ -3373,7 +3436,16 @@ let S0;
   }
   async function afterGiant() {
     await say(
-      [S0.name, '한 번에… 사라졌어. 저게 교장 선생님의 힘이구나.', 'brave'],
+      [
+        S0.name,
+        [
+          '한 번에 사라졌어! 나도 저렇게 되고 말 거야!',
+          '한 번에… 저게 교장 선생님의 힘이구나.',
+          '우와, 한 번에 사라졌어! 저건 무슨 주문이지?',
+          '한 방이라. 교장 선생님은 못 이기겠는데.',
+        ],
+        'brave',
+      ],
       ['에르미', '…저 주문, 어디서 본 것 같은데. 아니, 아무것도 아니야.'],
       [
         '매쓰로드 교장',
@@ -4025,7 +4097,7 @@ let S0;
       ];
     while (items.length < 8) items.push([]);
     return (
-      `<h2>가방</h2><p>${HOUSE[S0.house].on} <b>${HOUSE[S0.house].n}</b> ${HOUSE[S0.house].k}</p>${honor() ? `<p>칭호: <b>${honor()}</b></p>` : ''}<div class="row" id="tabs">${['소지품', '퀘스트', '오답노트', '설정'].map((n, i) => `<button class="btn" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`).join('')}</div>` +
+      `<h2>가방</h2><p>${HOUSE[S0.house].on} <b>${HOUSE[S0.house].n}</b> ${HOUSE[S0.house].k}<br>${LOOK[S0.hair].n}의 특성 <b>${LOOK[S0.hair].tn}</b>: ${LOOK[S0.hair].td}</p>${honor() ? `<p>칭호: <b>${honor()}</b></p>` : ''}<div class="row" id="tabs">${['소지품', '퀘스트', '오답노트', '설정'].map((n, i) => `<button class="btn" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`).join('')}</div>` +
       [
         `<div id="slots">${items.map(([k, n]) => `<div><canvas width="120" height="120" data-ic="${k || ''}"></canvas>${n || '&nbsp;'}</div>`).join('')}</div>${
           Object.keys(ITEM).some((k) => S0.it[k])
@@ -4056,7 +4128,7 @@ let S0;
           .map(([k, n]) => `<button class="btn" data-lv="${k}" aria-pressed="${k === S0.lv}">${n}</button>`)
           .join(
             '',
-          )}</div><h3>캐릭터</h3><div class="row f" id="hair2"></div>${S0.hs ? '' : '<h3>기숙사 다시 고르기</h3><p>기숙사마다 싸우는 방식이 새로 생겼어요. 이 캐릭터는 한 번만 바꿀 수 있어요.</p><div class="row" id="house2"></div><div id="hinfo2"></div><button class="btn sub" id="hok">이 기숙사로 정하기</button>'}<h3>소리</h3>${[
+          )}</div>${S0.hs ? '' : '<h3>기숙사 다시 고르기</h3><p>기숙사마다 싸우는 방식이 새로 생겼어요. 이 캐릭터는 한 번만 바꿀 수 있어요.</p><div class="row" id="house2"></div><div id="hinfo2"></div><button class="btn sub" id="hok">이 기숙사로 정하기</button>'}<h3>소리</h3>${[
           ['mv', '배경음악'],
           ['sv', '효과음'],
         ]
@@ -4134,11 +4206,6 @@ let S0;
         bag();
       };
     }
-    opts('hair2', hairOpts(), S0.hair, (v) => {
-      S0.hair = +v;
-      save();
-    });
-    faces();
     for (const k of ['mv', 'sv']) {
       $(k).oninput = (e) => {
         S0[k] = +e.target.value;
@@ -4228,7 +4295,16 @@ let S0;
     $('stage').hidden = false;
     $('title').hidden = true;
     $('make').hidden = false;
-    opts('hairs', hairOpts(), S0.hair, (v) => (S0.hair = +v));
+    const who = () => {
+      const c = LOOK[S0.hair];
+      $('cinfo').innerHTML =
+        `<p class="q">“${c.q}”</p><p>${c.s}</p><p><b class="up">특성 ${c.tn}</b> ${c.td}</p>`;
+    };
+    opts('hairs', hairOpts(), S0.hair, (v) => {
+      S0.hair = +v;
+      who();
+    });
+    who();
     faces();
     opts(
       'houses',
@@ -4271,7 +4347,7 @@ let S0;
       const d = peek(i);
       if (!d)
         return `<div><button class="btn slot" data-slot="${i}"><span class="plus">+</span><span><b>새 캐릭터 만들기</b><small>비어 있는 칸 ${i + 1}</small></span></button></div>`;
-      return `<div><button class="btn slot" data-slot="${i}"><canvas width="120" height="120" data-face="${LOOK[d.hair] ? d.hair : 0}"></canvas><span><b>${esc(d.name)} <em>Lv.${d.rank || 1}</em></b><small>${HOUSE[d.house || 0].n}, ${LV[d.lv] || ''}</small><small>${d.q >= 5 ? '1화 완료' : GOAL[d.q] || GOAL[0]}</small></span></button><button class="btn del" data-del="${i}" aria-label="${esc(d.name)} 저장 지우기">지우기</button></div>`;
+      return `<div><button class="btn slot" data-slot="${i}"><canvas width="120" height="120" data-face="${LOOK[d.hair] ? d.hair : 0}"></canvas><span><b>${esc(d.name)} <em>Lv.${d.rank || 1}</em></b><small>${(LOOK[d.hair] || LOOK[0]).n}, ${HOUSE[d.house || 0].n}</small><small>${LV[d.lv] || ''}, ${d.q >= 5 ? '1화 완료' : GOAL[d.q] || GOAL[0]}</small></span></button><button class="btn del" data-del="${i}" aria-label="${esc(d.name)} 저장 지우기">지우기</button></div>`;
     }).join('');
     faces();
     $('saves')
