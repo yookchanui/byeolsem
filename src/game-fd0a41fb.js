@@ -223,6 +223,7 @@ let S0;
       d: '정의의 방패. 주문 위력 +6, 받는 피해 10% 더 감소',
       gold: 700,
       badge: [1, 2],
+      ready: 1,
     },
     {
       n: '액시엄 해머',
@@ -2681,7 +2682,7 @@ let S0;
   }
   const alive = () => B.foes.filter((f) => f.hp > 0);
   // 마법이 나오는 지팡이 끝, 상대의 [가운데 x, 가운데 y, 발 y]
-  const tip = () => [P.x + 22, up(46)];
+  const tip = () => (SHIELD(S0.wp) ? [P.x + 25, up(27)] : [P.x + 22, up(46)]);
   const body = (f) => {
     const y = P.y + f.dy;
     return [P.x + B.gap + f.dx, y - Math.min(54, MOB[f.k].t * (B.foes.length > 1 ? 0.37 : 0.48)), y];

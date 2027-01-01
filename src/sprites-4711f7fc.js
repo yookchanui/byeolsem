@@ -97,22 +97,31 @@ function arm(i, x, y, rot, len, grip = 0.62) {
 }
 // 창은 지팡이보다 길고, 대검은 조금 큼
 const LONG = (i) => ({ 6: 1.35, 7: 1.12, 8: 1.3 })[i] || 1;
+const SHIELD = (i) => i === 9 || i === 11; // 방패는 등에 반듯하게 메고, 주문을 쓸 때 앞으로 내밂
 function hero(o) {
   const L = LOOK[o.look || 0],
     s = o.flip ? -1 : 1;
-  if (!o.cast && !o.back) arm(o.arm || 0, -3 * s, -26, 0.62 * s, 58 * LONG(o.arm));
+  const sh = SHIELD(o.arm);
+  if (!o.cast && !o.back && sh) arm(o.arm, -11 * s, -24, -0.12 * s, 34, 0.5);
+  else if (!o.cast && !o.back) arm(o.arm || 0, -3 * s, -26, 0.62 * s, 58 * LONG(o.arm));
   sprite(
     o.back ? L.b : L.f,
     o.mov
       ? { flip: o.flip, lean: 0.02, ph: o.ph * 0.62 }
       : { flip: o.flip, sq: breathe(), lean: o.cast ? 0.07 : 0, dx: o.cast ? 3 : 0 },
   );
-  if (o.back && !o.cast) arm(o.arm || 0, 0, -27, -0.62 * s, 58 * LONG(o.arm));
+  if (o.back && !o.cast && sh) arm(o.arm, 0, -22, 0, 31, 0.5);
+  else if (o.back && !o.cast) arm(o.arm || 0, 0, -27, -0.62 * s, 58 * LONG(o.arm));
   if (o.cast) {
     const t = Math.min(1, Math.max(0, (0.9 - o.cast) / 0.45)),
       x = 20 * s;
     const i = o.arm || 0,
       swing = (0.1 + 0.9 * Math.sin(t * Math.PI)) * s;
+    if (sh) {
+      arm(i, (14 + 9 * Math.sin(t * Math.PI)) * s, -23, 0.05 * s, 36, 0.5);
+      halo(24 * s, -25, 30, '#9fd0ff88');
+      return;
+    }
     arm(
       i,
       19 * s,
