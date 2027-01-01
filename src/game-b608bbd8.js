@@ -3539,10 +3539,9 @@ let S0;
             ([k, n]) =>
               `<label class="vol"><span>${n}</span><input type="range" id="${k}" min="0" max="10" value="${S0[k]}"><output>${S0[k]}</output></label>`,
           )
-          .join(
-            '',
-          )}<h3>저장</h3><button class="btn" id="home">저장하고 첫 화면으로</button><button class="btn sub" id="rst">이 캐릭터를 지우고 새로 시작</button>`,
-      ][tab]
+          .join('')}<h3>저장</h3><button class="btn sub" id="rst">이 캐릭터를 지우고 새로 시작</button>`,
+      ][tab] +
+      '<button class="btn sub" id="home">저장하고 첫 화면으로</button>'
     );
   }
   function bag() {
@@ -3586,6 +3585,10 @@ let S0;
           if (k === 'feather') go('yard', ...SC.yard.spawn);
         }),
     );
+    $('home').onclick = () => {
+      sfx.tap();
+      home();
+    };
     if (tab !== 3) return;
     opts('hair2', hairOpts(), S0.hair, (v) => {
       S0.hair = +v;
@@ -3603,10 +3606,6 @@ let S0;
         if (k === 'sv') sfx.ok();
       };
     }
-    $('home').onclick = () => {
-      sfx.tap();
-      home();
-    };
     $('rst').onclick = (e) => {
       if (e.target.dataset.y) {
         try {
