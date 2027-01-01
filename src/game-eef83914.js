@@ -267,7 +267,61 @@ let S0;
     try {
       localStorage.setItem(KEYS[slot], JSON.stringify(S0));
     } catch (e) {}
+    if (!B && sig() !== lastSig) point();
   };
+  /* ---------- 저장 지점: 쓰러지면 여기로 돌아옴. 장소를 옮기거나, 이야기가 나아가거나, 샘에서 쉬면 새로 남김 ---------- */
+  let lastSig = '';
+  const sig = () =>
+    JSON.stringify([
+      S0.scene,
+      S0.q,
+      S0.books,
+      S0.sq,
+      S0.rq,
+      S0.tru.length,
+      S0.wd.length,
+      S0.pg,
+      S0.tr,
+      S0.clr,
+      S0.dead.filter((x) => /^(m|book|giant|boss|chest)/.test(x)).length,
+    ]);
+  const cpKey = (i) => KEYS[i] + '-point';
+  function point(quiet) {
+    lastSig = sig();
+    try {
+      localStorage.setItem(cpKey(slot), JSON.stringify(S0));
+    } catch (e) {}
+    if (quiet) return;
+    const e = $('saved');
+    e.hidden = false;
+    e.style.animation = 'none';
+    void e.offsetWidth; // 이어서 저장돼도 처음부터 다시 보이게
+    e.style.animation = '';
+    clearTimeout(point.t);
+    point.t = setTimeout(() => (e.hidden = true), 2000);
+  }
+  const lastPoint = () => {
+    try {
+      const d = JSON.parse(localStorage.getItem(cpKey(slot)));
+      return d?.name === S0.name ? d : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  const where = (d) =>
+    SC[d.scene].t +
+    (d.scene === 'library' && d.q === 2 && d.books
+      ? `, 안개구름 ${['m0', 'm1', 'm2'].filter((x) => d.dead.includes(x)).length} / 3`
+      : '');
+  // 저장 지점으로 되돌림. 오답노트와 푼 문제 기록은 배운 것이므로 그대로 둠
+  function rewind() {
+    const d = lastPoint() || { ...S0, u: SC[S0.scene].spawn[0], v2: SC[S0.scene].spawn[1] },
+      keep = {};
+    for (const k of ['wrong', 'weak', 'ok', 'no', 'best', 'lv', 'mv', 'sv', 'hair']) keep[k] = S0[k];
+    S0 = { ...fresh(), ...d, ...keep };
+    S0.hp = maxHp();
+    lastSig = sig();
+  }
   const load = (d) => {
     S0 = { ...fresh(), ...d, v: 3 };
     if (!d.weak) for (const w of S0.wrong) S0.weak[w.t] = (S0.weak[w.t] || 0) + 1;
@@ -1485,13 +1539,16 @@ let S0;
   // 구름 속에 누가 몇 마리 있는지는 닿는 순간 정해짐. 처음 걷는 구름은 정해 둔 수, 다시 생긴 구름은 1~3마리
   function ambush(o) {
     if (o.still) return { id: 'giant', fog: o, foes: ['shroom', 'giant', 'shroom'] };
-    const again = S0.dead.includes(o.id),
-      [lo, hi] = again ? [1, 3] : o.fog,
+    // 서고에서는 어느 구름을 걷어도 횟수가 하나씩 줄어듦. 이미 이긴 구름을 또 만나도 남은 차례로 셈
+    const left = S0.scene === 'library' && ['m0', 'm1', 'm2'].find((x) => !S0.dead.includes(x)),
+      at = left ? SC.library.o.find((x) => x.id === left) : o,
+      again = S0.dead.includes(at.id),
+      [lo, hi] = again ? [1, 3] : at.fog,
       n = lo + ((Math.random() * (hi - lo + 1)) | 0),
       pool = KINDS.slice(0, [1, 1, 3, 6][Math.min(3, S0.books)]);
     if (again && S0.q >= 3 && Math.random() < RULE.rare)
       return { id: o.id, fog: o, again: 0, foes: ['golem'] };
-    return { id: o.id, fog: o, again, foes: Array.from({ length: n }, () => pick(pool)) };
+    return { id: at.id, fog: o, again, step: !!left, foes: Array.from({ length: n }, () => pick(pool)) };
   }
   const burst = (x, y, cs, n = 22) => {
     n = calm ? 6 : n;
@@ -1855,6 +1912,7 @@ let S0;
     });
     busy = false;
     hud();
+    lastSig = ''; // 장소를 옮기면 늘 저장 지점을 남김
     save();
     caption(SC[scene].t);
     if (S0.sq === 2 && scene === 'yard') walkEnd();
@@ -2091,6 +2149,7 @@ let S0;
         sfx.up();
         burst(o.x, o.y - 50, ['#d8f3f4', '#6cc3cf', '#fff']);
         float('체력 가득!', P.x, P.y - 74, '#d8f3f4');
+        point();
         hud();
         await wait(450);
         break;
@@ -2833,6 +2892,14 @@ let S0;
     }
     if (o.mob === 'boss' && !o.ar) tune = 'ending'; // 그 밖에는 endB에서 장소 음악으로 돌아감
     await endB();
+    if (o.step)
+      float(
+        cleared() < 3 ? `안개구름 ${cleared()} / 3` : '서고의 안개가 모두 걷혔어요!',
+        P.x,
+        P.y - 84,
+        '#c9f0b0',
+        16,
+      );
     if (o.ar) return o.done(true);
     if (o.mob === 'boss') finale();
     if (o.id === 'giant') afterGiant();
@@ -2850,12 +2917,39 @@ let S0;
       await endB();
       return o.done(false);
     }
-    await say(['에르미', '휴, 내가 붙잡았어. 괜찮아, 쉬고 다시 가자. 틀린 문제는 가방 속 오답노트에 있어.']);
-    S0.hp = maxHp();
-    const [a, b] = SC[S0.scene].spawn;
-    S0.u = a;
-    S0.v2 = b;
-    endB();
+    // GAME OVER: 마지막 저장 지점에서 다시 할지 고름
+    setTune('none');
+    if (!Music.sting('gameover', S0.mv / 7)) sfx.no();
+    const e = $('over'),
+      n = B.bad;
+    e.querySelector('p').textContent = `마지막 저장: ${where(lastPoint() || S0)}`;
+    e.querySelector('small').textContent = n
+      ? `이번에 틀린 문제 ${n}개는 가방 속 오답노트에 적어 뒀어요.`
+      : '체력을 채우고 다시 시작해요.';
+    e.hidden = false;
+    await wait(900);
+    const again = await new Promise((done) => {
+      $('retry').onclick = () => done(1);
+      $('quit').onclick = () => done(0);
+    });
+    sfx.tap();
+    await fade(() => {
+      e.hidden = true;
+      rewind();
+      B = null;
+      tune = null;
+      shake = 0;
+      parts = [];
+      floats = [];
+      $('foe').hidden = true;
+      for (const o of SC[S0.scene].o) if (o.fog) o.back = 0;
+      if (again) play();
+      else {
+        save();
+        home();
+      }
+    });
+    if (again) caption(SC[S0.scene].t);
   }
   async function afterGiant() {
     await say(
@@ -3614,6 +3708,7 @@ let S0;
       if (e.target.dataset.y) {
         try {
           localStorage.removeItem(KEYS[slot]);
+          localStorage.removeItem(cpKey(slot));
         } catch (x) {}
         S0 = fresh();
         B = null;
@@ -3711,6 +3806,8 @@ let S0;
     pet.v = P.v + 0.7;
     icon($('menu').firstChild, 'bag');
     hud();
+    if (!lastPoint()) point(1);
+    lastSig = sig();
     save();
   }
   // 첫 화면의 저장 칸. 비어 있으면 새 캐릭터, 있으면 이어서 하기
@@ -3755,6 +3852,7 @@ let S0;
             }
             try {
               localStorage.removeItem(KEYS[b.dataset.del]);
+              localStorage.removeItem(cpKey(b.dataset.del));
             } catch (e) {}
             slots();
           }),
@@ -3768,12 +3866,16 @@ let S0;
     busy = false;
     P.path = [];
     P.near = null;
-    for (const i of ['sheet', 'hud', 'foe', 'fightp', 'tip', 'make', 'stage', 'act']) $(i).hidden = true;
+    for (const i of ['sheet', 'hud', 'foe', 'fightp', 'tip', 'make', 'stage', 'act', 'saved', 'over'])
+      $(i).hidden = true;
     $('title').hidden = false;
     slots();
   }
   $('start').onclick = () => {
     S0.name = $('nm').value.trim() || '별이';
+    try {
+      localStorage.removeItem(cpKey(slot)); // 같은 칸의 예전 캐릭터 저장 지점
+    } catch (e) {}
     S0.hp = maxHp();
     document.activeElement?.blur();
     sfx.up();

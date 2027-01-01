@@ -14,6 +14,7 @@ const BGM = {
   cast1: { f: 'cast1.mp3' }, // 매쓰로드 교장의 공격: 등식의 저울
   cast2: { f: 'cast2.mp3' }, // 무한급수
   qed: { f: 'qed.mp3' }, // 증명 끝
+  gameover: { f: 'gameover.mp3' }, // 쓰러졌을 때
   ending: { f: 'ending.mp3', len: 40, pad: 1 },
 };
 const Music = {
@@ -79,7 +80,7 @@ const Music = {
     this.out.gain.setTargetAtTime(this.vol, t + s, 0.3);
   },
   loadStings() {
-    for (const k of ['encounter', 'victory', 'cast1', 'cast2', 'qed'])
+    for (const k of ['encounter', 'victory', 'cast1', 'cast2', 'qed', 'gameover'])
       this.file(k)
         .then((d) => this.ac.decodeAudioData(d.slice(0)))
         .then((b) => (this.ready[k] = b))
