@@ -2306,10 +2306,11 @@ let S0;
     f.innerHTML = `<h3>아이템 (이번 전투에서 ${B.left}번 더)</h3><div id="spells">${haveIt('menu')
       .map(
         (k) =>
-          `<button class="btn it" data-it="${k}" ${no[k] ? 'disabled' : ''}>${ITEM[k].n}<small>${ITEM[k].d}</small><i>${S0.it[k]}</i></button>`,
+          `<button class="btn it" data-it="${k}" ${no[k] ? 'disabled' : ''}><canvas width="132" height="132" data-pet="${k}"></canvas>${ITEM[k].n}<small>${ITEM[k].d}</small><i>${S0.it[k]}</i></button>`,
       )
       .join('')}</div><button class="btn" id="pback">주문으로 돌아가기</button>`;
     f.scrollTop = 0;
+    f.querySelectorAll('[data-pet]').forEach((c) => petIcon(c, c.dataset.pet));
     $('pback').onclick = () => {
       sfx.tap();
       menuSp();
@@ -3343,7 +3344,7 @@ let S0;
   }
   function petIcon(c, k) {
     const t = c.getContext('2d'),
-      w = ARMS[k],
+      w = ARMS[k] || GOODS[k],
       f = w || FIELD[k],
       a = f && IMG[f.f];
     if (!a || !usable(a)) {
@@ -3393,7 +3394,7 @@ let S0;
                 .filter(([k]) => S0.it[k])
                 .map(
                   ([k, x]) =>
-                    `<div><p><b>${x.n}</b> ${S0.it[k]}개<br>${x.d}</p>${x.when === 'walk' ? `<button class="btn" data-use="${k}" ${(k === 'clover' && S0.clover) || (k === 'feather' && S0.scene === 'yard') ? 'disabled' : ''}>${k === 'clover' && S0.clover ? '펼쳐 둠' : '쓰기'}</button>` : '<span class="cost">전투에서</span>'}</div>`,
+                    `<div><canvas width="132" height="132" data-pet="${k}"></canvas><p><b>${x.n}</b> ${S0.it[k]}개<br>${x.d}</p>${x.when === 'walk' ? `<button class="btn" data-use="${k}" ${(k === 'clover' && S0.clover) || (k === 'feather' && S0.scene === 'yard') ? 'disabled' : ''}>${k === 'clover' && S0.clover ? '펼쳐 둠' : '쓰기'}</button>` : '<span class="cost">전투에서</span>'}</div>`,
                 )
                 .join('')}</div>`
             : ''
@@ -3448,6 +3449,7 @@ let S0;
           bag();
         }),
     );
+    document.querySelectorAll('#sheet [data-pet]').forEach((c) => petIcon(c, c.dataset.pet));
     document.querySelectorAll('[data-use]').forEach(
       (b) =>
         (b.onclick = () => {

@@ -12,6 +12,8 @@ const DIALOGUE = {
   루미: { f: '02_lumi_dialogue.webp', k: 0.365, cx: 510, bottom: 1419 },
   '매쓰로드 교장': { f: '14_mathroad.webp', k: 0.56, cx: 385, bottom: 975 },
   모순: { f: '04_mosun_dialogue.webp', k: 0.36, cx: 500, bottom: 1310 },
+  메르카: { f: '50_merca_dialogue.webp', k: 0.345, cx: 500, bottom: 1518 },
+  볼칸: { f: '52_smith_dialogue.webp', k: 0.335, cx: 520, bottom: 1522 },
 };
 const FIELD = {
   heroFront: {
@@ -175,6 +177,8 @@ const FIELD = {
       [163, 364, 260, 429],
     ],
   },
+  merca: { f: '51_merca_field.webp', h: 70, top: 24, foot: [635, 1212] },
+  smith: { f: '53_smith_field.webp', h: 74, top: 38, foot: [605, 1200] },
   slime: { f: '10_minus_slime.webp', h: 40, top: 337, foot: [660, 985] },
   shroom: { f: '11_root_mushroom.webp', h: 78, top: 57, foot: [645, 1172] },
   crab: { f: '12_parenthesis_crab.webp', h: 74, top: 68, foot: [625, 1130] },
@@ -191,8 +195,29 @@ const LOOK = [
 const ARMS = ['40_trainee', '41_silver', '42_luna', '43_starlord', '44_chrono', '45_infinity'].map((n) => ({
   f: n + '.webp',
 }));
+// 아이템 그림. errand.js의 ITEM과 같은 이름.
+const GOODS = {};
+for (const n of [
+  '60_candy',
+  '61_jelly',
+  '62_cookie',
+  '63_charm',
+  '64_mirror',
+  '65_sand',
+  '66_dust',
+  '67_whistle',
+  '68_clover',
+  '69_feather',
+])
+  GOODS[n.slice(3)] = { f: n + '.webp' };
 const IMG = {};
-for (const c of [DIALOGUE['주인공'], ...Object.values(FIELD), ...Object.values(DIALOGUE), ...ARMS])
+for (const c of [
+  DIALOGUE['주인공'],
+  ...Object.values(FIELD),
+  ...Object.values(DIALOGUE),
+  ...ARMS,
+  ...Object.values(GOODS),
+])
   if (!IMG[c.f]) {
     const a = (IMG[c.f] = new Image());
     a.onerror = () => {
