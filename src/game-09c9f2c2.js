@@ -178,6 +178,90 @@ let S0;
       gold: 7000,
       badge: [4, 6],
     },
+    // 기숙사 전용 무기. h = 기숙사 번호. 그림을 받으면 assets.js의 ARMS에 같은 순서로 넣고 ready를 1로 바꿈
+    {
+      n: '라이트앵글 스피어',
+      h: 0,
+      p: 9,
+      chain: 0.2,
+      d: '직각의 창. 주문 위력 +9, 세 주문 연계가 더 세짐',
+      gold: 700,
+      badge: [1, 2],
+    },
+    {
+      n: '트라이앵글 소드',
+      h: 0,
+      p: 17,
+      run: 0.05,
+      d: '세 변의 검. 주문 위력 +17, 이어서 맞힐 때 더 많이 세짐',
+      gold: 1900,
+      badge: [2, 4],
+    },
+    {
+      n: '하이포테누스',
+      h: 0,
+      p: 30,
+      ult: 1,
+      d: '빗변의 대검. 주문 위력 +30, 빗변의 창이 4배',
+      gold: 7500,
+      badge: [4, 6],
+    },
+    {
+      n: '데피니션 실드',
+      h: 1,
+      p: 6,
+      cut: 0.1,
+      d: '정의의 방패. 주문 위력 +6, 받는 피해 10% 더 감소',
+      gold: 700,
+      badge: [1, 2],
+    },
+    {
+      n: '액시엄 해머',
+      h: 1,
+      p: 14,
+      grit: 1,
+      d: '공리의 망치. 주문 위력 +14, 맞을 때 힘이 두 배로 쌓임',
+      gold: 1900,
+      badge: [2, 4],
+    },
+    {
+      n: '엘리멘츠 이지스',
+      h: 1,
+      p: 24,
+      cut: 0.1,
+      ult: 1,
+      d: '원론의 성벽. 주문 위력 +24, 피해 10% 더 감소, 공리의 성벽이 2.5배',
+      gold: 7500,
+      badge: [4, 6],
+    },
+    {
+      n: '레버 스태프',
+      h: 2,
+      p: 7,
+      heal: 3,
+      d: '지렛대 지팡이. 주문 위력 +7, 맞힐 때마다 체력 +3',
+      gold: 700,
+      badge: [1, 2],
+    },
+    {
+      n: '유레카 오브',
+      h: 2,
+      p: 14,
+      redo: 1,
+      d: '깨달음의 구슬. 주문 위력 +14, 다시 고르기가 전투마다 두 번',
+      gold: 1900,
+      badge: [2, 4],
+    },
+    {
+      n: '스파이럴 스태프',
+      h: 2,
+      p: 25,
+      heal: 5,
+      ult: 1,
+      d: '나선 지팡이. 주문 위력 +25, 맞힐 때마다 체력 +5, 유레카가 한 칸 빨리 참',
+      gold: 7500,
+      badge: [4, 6],
+    },
   ];
   // ready: 필드 그림이 있는 펫. 새 그림이 오면 assets.js에 넣고 ready를 1로 바꿉니다
   const PET = {
@@ -223,6 +307,7 @@ let S0;
     name: '',
     hair: 0,
     house: 0,
+    hs: 0, // 기숙사를 이미 정했는지. 예전 저장은 설정에서 한 번 바꿀 수 있음
     lv: 'h1',
     q: 0,
     scene: 'yard',
@@ -268,7 +353,10 @@ let S0;
   let mode = 'title',
     busy = false,
     B = null;
-  const maxHp = () => 60 + S0.rank * 10 + (S0.tr >= 10 ? 10 : 0);
+  const maxHp = () => Math.round((60 + S0.rank * 10 + (S0.tr >= 10 ? 10 : 0)) * (S0.house === 2 ? 0.85 : 1));
+  // 상점 진열 순서: 살 수 있는 전용 무기, 일반 무기, 그림을 기다리는 전용 무기
+  const wrank = (x) => (x.h == null ? 1 : x.ready ? 2 : 0);
+  const needUlt = () => HOUSE[S0.house].need - (S0.house === 2 && WEAPON[S0.wp].ult ? 1 : 0);
   const honor = () => (S0.rq && ERRAND.every((_, i) => S0.rq[i] === 2) ? '학교의 해결사' : '') || rise();
   const rise = () => (S0.tr >= 30 ? '루미의 단짝' : S0.tr >= 20 ? '별빛 수련생' : '');
   const save = () => {
@@ -1200,6 +1288,7 @@ let S0;
       g.globalAlpha = 1;
     }
     if (B?.qed > 0) cutIn(dt);
+    if (B?.cut > 0) ultCut(dt);
     if (mode === 'play') hudArt();
     if (!$('stage').hidden) stage();
   }
@@ -1958,6 +2047,10 @@ let S0;
           await say(
             [
               '매쓰로드 교장',
+              `${HOUSE[S0.house].n}의 새 학생이로군. ${['빗변처럼 곧장 나아가는 아이들이 모이는 곳이지.', '기초가 성벽처럼 단단한 아이들이 모이는 곳이지.', '틀려도 다시 생각할 줄 아는 아이들이 모이는 곳이지.'][S0.house]}`,
+            ],
+            [
+              '매쓰로드 교장',
               '어서 오게, {이름}! 별셈 마법학교의 주문은 모두 식에서 나온다네. 양쪽이 꼭 같을 때 비로소 주문이 완성되지.',
               'smile',
             ],
@@ -2328,6 +2421,10 @@ let S0;
         amp: 1,
         safe: 0,
         took: 0,
+        ult: 0, // 필살기 게이지
+        go: 0, // 필살기를 쓰고 다음 차례를 기다리는 중
+        grit: 0, // 유클리드관: 맞으면서 쌓은 힘
+        redo: S0.house === 2 ? 1 + (WEAPON[S0.wp].redo || 0) : 0,
         qed: 0,
         pet: 1,
         shield: WEAPON[S0.wp].shield || 0,
@@ -2424,7 +2521,7 @@ let S0;
         : S0.books > 2 && B.hist.length === 2
           ? `<p class="aid">다른 주문을 하나 더 이으면 ${who.length > 1 ? '모두에게 맞고 ' : ''}위력 1.5배!</p>`
           : ''
-    }<div id="spells">${ts
+    }${ultHTML()}<div id="spells">${ts
       .slice(0, S0.books)
       .map(
         (t, i) =>
@@ -2434,6 +2531,7 @@ let S0;
         '',
       )}</div>${B.amp > 1 ? '<p class="aid">제곱 쿠키: 다음 공격 2배</p>' : ''}${B.safe ? '<p class="aid">평행 부적이 다음 피해를 막아 줘요</p>' : ''}${B.left > 0 && haveIt('menu').length ? '<button class="btn" id="pouch">아이템</button>' : ''}${canFlee() ? `<button class="btn" id="flee">도망가기 (성공 확률 ${Math.round(fleeP() * 100)}%)</button>` : ''}`;
     f.scrollTop = 0;
+    if ($('ult')) $('ult').onclick = useUlt;
     if ($('pouch'))
       $('pouch').onclick = () => {
         sfx.tap();
@@ -2448,6 +2546,91 @@ let S0;
         ask(+b.dataset.i);
       };
     });
+  }
+  /* ---------- 기숙사 필살기 ---------- */
+  const ultHTML = () => {
+    const h = HOUSE[S0.house],
+      n = needUlt(),
+      full = B.ult >= n;
+    if (B.go) return `<p class="aid"><b>${h.u}</b> 준비 완료! ${h.ud}</p>`;
+    return `<button class="btn" id="ult" style="--c:${h.c}" ${full ? '' : 'disabled'}><b>${full ? '필살기 ' : ''}${h.u}</b><span>${h.on.repeat(B.ult)}${h.off.repeat(Math.max(0, n - B.ult))}</span><small>${full ? h.ud : h.ug}</small></button>`;
+  };
+  async function useUlt() {
+    B.ult = 0;
+    B.go = 1;
+    show(0);
+    B.cut = 1.5;
+    if (!Music.sting('ult', S0.mv / 6.5)) sfx.up();
+    else Music.duck(1.5);
+    await wait(1550);
+    burst(P.x, up(34), [HOUSE[S0.house].c, '#fff0a8', '#fff'], 30);
+    menuSp();
+  }
+  // 필살기를 쓸 때 주인공 그림이 지나가는 장면
+  function ultCut(dt) {
+    B.cut -= dt;
+    const h0 = HOUSE[S0.house],
+      t = 1.5 - B.cut,
+      a = Math.max(0, Math.min(1, t * 6, B.cut * 5)),
+      h = Math.min(H * 0.34, 320),
+      y = H * 0.18,
+      sl = calm ? 0 : (1 - Math.min(1, t * 3.4)) ** 3,
+      c = DIALOGUE[LOOK[S0.hair].d],
+      im = IMG[c.f];
+    g.save();
+    g.globalAlpha = a;
+    g.fillStyle = '#120a10a8';
+    g.fillRect(0, 0, W, H);
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(W, y + 24);
+    g.lineTo(W, y + h);
+    g.lineTo(0, y + h - 24);
+    g.closePath();
+    g.save();
+    g.clip();
+    g.fillStyle = G(0, y, W, y + h, '#1d1520', h0.c);
+    g.fillRect(0, y, W, h);
+    g.globalAlpha = a * 0.16;
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `700 ${h * 1.5}px 'Gothic A1',sans-serif`;
+    g.fillText(h0.on, W * 0.24 - sl * 60, y + h * 0.52);
+    g.globalAlpha = a;
+    if (usable(im)) {
+      const z = (h * 1.75) / (c.bottom * 0.98);
+      drawScaled(
+        im,
+        W - Math.min(W * 0.27, 190) - c.cx * z + sl * W,
+        y + 8,
+        im.naturalWidth * z,
+        im.naturalHeight * z,
+      );
+    }
+    g.restore();
+    g.strokeStyle = '#e8c878';
+    g.lineWidth = 3;
+    g.stroke();
+    if (t > 0.28) {
+      const k = Math.min(1, (t - 0.28) * 7),
+        z = Math.min(46, W * 0.1) * (calm ? 1 : 1.5 - 0.5 * k);
+      g.globalAlpha = a * k;
+      g.textAlign = 'left';
+      g.textBaseline = 'alphabetic';
+      g.lineJoin = 'round';
+      g.strokeStyle = '#1d1520';
+      g.fillStyle = '#f8e6b0';
+      g.lineWidth = 5;
+      g.font = `700 15px 'Gothic A1',sans-serif`;
+      g.strokeText(h0.n, 18, y + h - 84);
+      g.fillText(h0.n, 18, y + h - 84);
+      g.lineWidth = 8;
+      g.font = `700 ${z}px 'Gowun Batang',serif`;
+      g.strokeText(h0.u, 16, y + h - 42);
+      g.fillText(h0.u, 16, y + h - 42);
+    }
+    g.restore();
   }
   // 안개구름에서 만난 전투에서만 도망칠 수 있음 (보스, 퀘스트의 거대 몬스터, 전투장, 수련은 안 됨)
   const canFlee = () => B.o.fog && !B.o.fog.still;
@@ -2487,8 +2670,7 @@ let S0;
     await run(0, 320);
     await wait(300);
     await hitMe(1);
-    if (S0.hp <= 0) return lose();
-    menuSp();
+    return after();
   }
   // 이 주문을 지금 또 쓰면 몇 번째 되풀이인지
   const haveIt = (when) => Object.keys(ITEM).filter((k) => ITEM[k].when === when && S0.it[k] > 0);
@@ -2545,7 +2727,7 @@ let S0;
     const n = alive().some((f) => f.tr?.quick) ? 2 : 3;
     return B.turn % n === n - 1;
   };
-  const power = (i) => ROLE[i].p + S0.rank * 2 + WEAPON[S0.wp].p;
+  const power = (i) => (ROLE[i].p + S0.rank * 2 + WEAPON[S0.wp].p) * [1.1, 0.8, 0.9][S0.house];
   // 전투에서 누르는 펫 도움
   const helper = () => {
     if (S0.q < 2) return '';
@@ -2610,6 +2792,14 @@ let S0;
         wrong(i, q, '시간 초과');
       }, 100);
     const bs = [...f.querySelectorAll('[data-k]')];
+    if (S0.house === 2 && B.go && S0.pt === 'comma') $('pet')?.remove(); // 유레카와 에르미가 겹치면 답만 남으므로
+    if (S0.house === 2 && B.go)
+      shuf(bs.filter((b) => q.o[b.dataset.k] !== q.a))
+        .slice(0, 2)
+        .forEach((b) => {
+          b.disabled = true;
+          b.style.opacity = 0.25;
+        });
     f.querySelectorAll('[data-it]').forEach(
       (x) =>
         (x.onclick = () => {
@@ -2636,7 +2826,7 @@ let S0;
           f.scrollTop = f.scrollHeight;
           return;
         }
-        shuf(bs.filter((b) => q.o[b.dataset.k] !== q.a))
+        shuf(bs.filter((b) => q.o[b.dataset.k] !== q.a && !b.disabled))
           .slice(0, 2)
           .forEach((b) => {
             b.disabled = true;
@@ -2646,6 +2836,14 @@ let S0;
     bs.forEach(
       (b) =>
         (b.onclick = () => {
+          if (q.o[b.dataset.k] !== q.a && B.redo > 0) {
+            B.redo--;
+            sfx.no();
+            b.disabled = true;
+            b.classList.add('no');
+            $('fb').innerHTML = '<p class="aid">아르키메데스관의 지혜: 한 번 더 생각하고 골라 보세요!</p>';
+            return;
+          }
           if (q.o[b.dataset.k] !== q.a && B.pet && S0.pt === 'delta' && S0.q >= 2) {
             B.pet = 0;
             sfx.no();
@@ -2694,7 +2892,16 @@ let S0;
     d *= B.amp;
     B.amp = 1;
     if (fast) d *= RULE.fast;
-    if (S0.house === 0) d *= 1 + 0.1 * Math.min(3, B.run - 1);
+    const w0 = WEAPON[S0.wp],
+      ult = B.go;
+    if (link && w0.chain) d *= 1 + w0.chain;
+    if (S0.house === 0) d *= 1 + (0.12 + (w0.run || 0)) * Math.min(4, B.run - 1);
+    if (S0.house === 1) d *= 1 + 0.06 * B.grit;
+    if (S0.house === 0 && ult) d *= 3 + (w0.ult || 0);
+    if (S0.house !== 1) {
+      B.go = 0;
+      if (!ult) B.ult = Math.min(needUlt(), B.ult + 1);
+    }
     let burstUp = 0;
     if (S0.pt === 'sig' && S0.q >= 2 && ++B.charge >= 3) {
       B.charge = 0;
@@ -2727,10 +2934,11 @@ let S0;
       f.kick = 16;
       burst(P.x + B.gap + f.dx, P.y + f.dy - 24, [r.c, '#fff0a8', '#fff'], 14);
     };
-    if (link)
+    const all = ult && S0.house === 2;
+    if (link || all)
       for (const f of alive())
         if (f !== B.now) {
-          const e = eff(f, d * 0.6);
+          const e = eff(f, d * (all ? 1 : 0.6));
           hurt(f, e);
           float(e, P.x + B.gap + f.dx, P.y + f.dy - 60, '#fff0a8', 15);
         }
@@ -2740,7 +2948,15 @@ let S0;
     sfx.hit();
     foeBar();
     float(
-      (burstUp ? '모은 힘! ' : link ? '세 주문 연계! ' : fast ? '빛나는 일격 ' : '') + d,
+      (ult && S0.house !== 1
+        ? HOUSE[S0.house].u.replace('!', '') + '! '
+        : burstUp
+          ? '모은 힘! '
+          : link
+            ? '세 주문 연계! '
+            : fast
+              ? '빛나는 일격 '
+              : '') + d,
       ex() - (fast ? 14 : 0),
       ey(72),
       '#fff0a8',
@@ -2761,7 +2977,7 @@ let S0;
       float('보호막', P.x, up(88), '#d8f3f4', 14);
     }
     if (i === 2) h += 14;
-    if (S0.house === 2) h += 4;
+    if (S0.house === 2) h += 3 + (S0.rank >> 1);
     if (h) {
       S0.hp = Math.min(maxHp(), S0.hp + h);
       float('+' + h, P.x, up(76), '#c9f0b0', 15);
@@ -2791,8 +3007,7 @@ let S0;
       busy = true;
     }
     await hitMe(0.5);
-    if (S0.hp <= 0) return lose();
-    menuSp();
+    return after();
   }
   function wrong(i, q, mine) {
     S0.no++;
@@ -2801,6 +3016,8 @@ let S0;
     if (S0.streak < 5) S0.streak = 0;
     B.run = 0;
     B.hist = [];
+    if (S0.house === 0 && B.ult < needUlt()) B.ult = 0;
+    if (S0.house !== 1) B.go = 0;
     sfx.no();
     S0.weak[B.tp] = (S0.weak[B.tp] || 0) + 1;
     S0.wrong = [{ t: B.tp, q: q.q, a: q.a, m: mine, ex: q.ex }, ...S0.wrong].slice(0, 30);
@@ -2813,9 +3030,18 @@ let S0;
       show(0);
       if (B.o.tr?.rule === 'clean') return lose();
       await hitMe(1);
-      if (S0.hp <= 0) return lose();
-      menuSp();
+      return after();
     };
+  }
+  // 상대의 차례가 끝난 뒤. 공리의 성벽으로 되돌려 모두 쓰러뜨렸을 수도 있음
+  function after() {
+    if (S0.hp <= 0) return lose();
+    if (!alive().length) return winB();
+    if (B.now.hp <= 0) {
+      B.now = alive()[0];
+      foeBar();
+    }
+    menuSp();
   }
   async function hitMe(k) {
     const big = heavy();
@@ -2833,6 +3059,27 @@ let S0;
       sfx.tap();
       return wait(900);
     }
+    if (S0.house === 1 && B.go) {
+      B.go = 0;
+      float('공리의 성벽! 피해 0', P.x + 20, up(92), '#d8f3f4', 16);
+      burst(P.x + 16, up(30), ['#8fc0e8', '#fff', '#f5dfa6'], 26);
+      sfx.tap();
+      await wait(420);
+      shake = 14;
+      sfx.hit();
+      for (const f of alive()) {
+        const e = Math.round(
+          f.at * (B.mad ? 1.2 : 1) * (big ? RULE.heavy : 1) * (WEAPON[S0.wp].ult ? 2.5 : 1.5),
+        );
+        f.hp -= e;
+        f.flash = 0.4;
+        f.kick = 20;
+        burst(P.x + B.gap + f.dx, P.y + f.dy - 26, ['#8fc0e8', '#fff'], 16);
+        float(e, P.x + B.gap + f.dx, P.y + f.dy - 62, '#cfe6ff', 18);
+      }
+      foeBar();
+      return wait(900);
+    }
     if (B.safe) {
       B.safe = 0;
       float('평행 부적! 피해 0', P.x + 20, up(92), '#d8f3f4', 16);
@@ -2841,7 +3088,8 @@ let S0;
       return wait(900);
     }
     if (B.ally === 'lumi' && k === 1) d *= 0.5;
-    if (S0.house === 1) d *= 0.75;
+    if (S0.house === 0) d *= 1.1;
+    if (S0.house === 1) d *= 0.85 - (WEAPON[S0.wp].cut || 0);
     if (S0.pt === 'pi' && S0.q >= 2) d *= 0.85;
     if (B.shield) {
       d *= 0.3;
@@ -2850,6 +3098,10 @@ let S0;
     d = Math.max(1, Math.round(d));
     S0.hp -= d;
     B.took += d;
+    if (S0.house === 1) {
+      B.grit = Math.min(5, B.grit + 1 + (WEAPON[S0.wp].grit || 0));
+      B.ult = Math.min(needUlt(), B.ult + 1);
+    }
     P.hurt = 0.45;
     P.hop = -12;
     shake = 7;
@@ -3503,9 +3755,14 @@ let S0;
                 lab = n >= 9 ? '가득 참' : S0.gold < x.gold ? '금화 부족' : '사기';
               return `<div class="${lab === '사기' ? '' : 'off'}"><canvas width="132" height="132" data-pet="${k}"></canvas><p><b>${x.n}</b>${n ? ` ${n}개` : ''}<br>${x.d}<br><span class="cost">금화 ${x.gold}</span></p><button class="btn" data-r="item:${k}" ${lab === '사기' ? '' : 'disabled'}>${lab}</button></div>`;
             })
-          : (shelf === 'w' ? WEAPON.map((x, i) => [i, x]) : Object.entries(PET)).map(([k, x]) => {
+          : (shelf === 'w'
+              ? WEAPON.map((x, i) => [i, x])
+                  .filter(([, x]) => x.h == null || x.h === S0.house)
+                  .sort((a, b) => wrank(b[1]) - wrank(a[1]))
+              : Object.entries(PET)
+            ).map(([k, x]) => {
               const have = own.includes(k) && (shelf === 'w' || k !== 'comma' || S0.q >= 2),
-                soon = shelf === 'p' && !x.ready,
+                soon = (shelf === 'p' || x.h != null) && !x.ready,
                 lack = !x.gold
                   ? '루미를 만나면 함께해요'
                   : S0.em[x.badge[0]] < x.badge[1]
@@ -3522,7 +3779,7 @@ let S0;
                   : lack
                     ? [lack, 1]
                     : [sure === String(k) ? '정말 살까요?' : '사기', 0];
-              return `<div class="${have ? '' : lack || soon ? 'off' : ''}"><canvas width="132" height="132" data-pet="${k}"></canvas><p><b>${x.n}</b><br>${x.d}${
+              return `<div class="${have ? '' : lack || soon ? 'off' : ''}"><canvas width="132" height="132" data-pet="${k}"></canvas><p>${x.h != null ? `<em>${HOUSE[x.h].n} 전용</em><br>` : ''}<b>${x.n}</b><br>${x.d}${
                 have || !x.gold
                   ? ''
                   : `<br><span class="cost">금화 ${num(x.gold)}, ${badge(x.badge)} (지금 ${S0.em[x.badge[0]]}개)</span>`
@@ -3627,7 +3884,7 @@ let S0;
       ];
     while (items.length < 8) items.push([]);
     return (
-      `<h2>가방</h2>${honor() ? `<p>칭호: <b>${honor()}</b></p>` : ''}<div class="row" id="tabs">${['소지품', '퀘스트', '오답노트', '설정'].map((n, i) => `<button class="btn" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`).join('')}</div>` +
+      `<h2>가방</h2><p>${HOUSE[S0.house].on} <b>${HOUSE[S0.house].n}</b> ${HOUSE[S0.house].k}</p>${honor() ? `<p>칭호: <b>${honor()}</b></p>` : ''}<div class="row" id="tabs">${['소지품', '퀘스트', '오답노트', '설정'].map((n, i) => `<button class="btn" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`).join('')}</div>` +
       [
         `<div id="slots">${items.map(([k, n]) => `<div><canvas width="120" height="120" data-ic="${k || ''}"></canvas>${n || '&nbsp;'}</div>`).join('')}</div>${
           Object.keys(ITEM).some((k) => S0.it[k])
@@ -3656,7 +3913,9 @@ let S0;
           .join('<hr>') || '<p>틀린 문제가 여기에 풀이와 함께 쌓여요.</p>',
         `<h3>문제 난이도</h3><div class="row">${Object.entries(LV)
           .map(([k, n]) => `<button class="btn" data-lv="${k}" aria-pressed="${k === S0.lv}">${n}</button>`)
-          .join('')}</div><h3>캐릭터</h3><div class="row f" id="hair2"></div><h3>소리</h3>${[
+          .join(
+            '',
+          )}</div><h3>캐릭터</h3><div class="row f" id="hair2"></div>${S0.hs ? '' : '<h3>기숙사 다시 고르기</h3><p>기숙사마다 싸우는 방식이 새로 생겼어요. 이 캐릭터는 한 번만 바꿀 수 있어요.</p><div class="row" id="house2"></div><div id="hinfo2"></div><button class="btn sub" id="hok">이 기숙사로 정하기</button>'}<h3>소리</h3>${[
           ['mv', '배경음악'],
           ['sv', '효과음'],
         ]
@@ -3715,6 +3974,25 @@ let S0;
       home();
     };
     if (tab !== 3) return;
+    if ($('house2')) {
+      let v2 = S0.house;
+      opts(
+        'house2',
+        HOUSE.map((h, i) => [i, `${h.s}<small>${h.on} ${h.k}</small>`]),
+        v2,
+        (v) => ($('hinfo2').innerHTML = houseInfo((v2 = +v))),
+      );
+      $('hinfo2').innerHTML = houseInfo(v2);
+      $('hok').onclick = () => {
+        S0.house = v2;
+        S0.hs = 1;
+        S0.hp = Math.min(S0.hp, maxHp());
+        sfx.up();
+        hud();
+        save();
+        bag();
+      };
+    }
     opts('hair2', hairOpts(), S0.hair, (v) => {
       S0.hair = +v;
       save();
@@ -3794,6 +4072,10 @@ let S0;
           }),
       );
   };
+  const houseInfo = (i) => {
+    const h = HOUSE[i];
+    return `<p><b class="up">좋은 점</b> ${h.d[0]}</p><p><b class="dn">약한 점</b> ${h.d[1]}</p><p><b>필살기 ${h.u}</b> ${h.ud}</p>`;
+  };
   function make() {
     mode = 'make';
     P.u = 8;
@@ -3809,10 +4091,14 @@ let S0;
     faces();
     opts(
       'houses',
-      HOUSE.map((h, i) => [i, `${h.n}반<small>${h.d}</small>`]),
+      HOUSE.map((h, i) => [i, `${h.s}<small>${h.on} ${h.k}</small>`]),
       S0.house,
-      (v) => (S0.house = +v),
+      (v) => {
+        S0.house = +v;
+        $('hinfo').innerHTML = houseInfo(S0.house);
+      },
     );
+    $('hinfo').innerHTML = houseInfo(S0.house);
     opts('levels', Object.entries(LV), S0.lv, (v) => (S0.lv = v));
   }
   function play() {
@@ -3822,6 +4108,7 @@ let S0;
     for (const i of ['title', 'make']) $(i).hidden = true;
     $('hud').hidden = false;
     $('stage').hidden = true;
+    S0.hp = Math.min(S0.hp, maxHp());
     P.u = S0.u;
     P.v = S0.v2;
     place();
@@ -3843,7 +4130,7 @@ let S0;
       const d = peek(i);
       if (!d)
         return `<div><button class="btn slot" data-slot="${i}"><span class="plus">+</span><span><b>새 캐릭터 만들기</b><small>비어 있는 칸 ${i + 1}</small></span></button></div>`;
-      return `<div><button class="btn slot" data-slot="${i}"><canvas width="120" height="120" data-face="${LOOK[d.hair] ? d.hair : 0}"></canvas><span><b>${esc(d.name)} <em>Lv.${d.rank || 1}</em></b><small>${LV[d.lv] || ''}, 금화 ${(d.gold || 0).toLocaleString()}</small><small>${d.q >= 5 ? '1화 완료' : GOAL[d.q] || GOAL[0]}</small></span></button><button class="btn del" data-del="${i}" aria-label="${esc(d.name)} 저장 지우기">지우기</button></div>`;
+      return `<div><button class="btn slot" data-slot="${i}"><canvas width="120" height="120" data-face="${LOOK[d.hair] ? d.hair : 0}"></canvas><span><b>${esc(d.name)} <em>Lv.${d.rank || 1}</em></b><small>${HOUSE[d.house || 0].n}, ${LV[d.lv] || ''}</small><small>${d.q >= 5 ? '1화 완료' : GOAL[d.q] || GOAL[0]}</small></span></button><button class="btn del" data-del="${i}" aria-label="${esc(d.name)} 저장 지우기">지우기</button></div>`;
     }).join('');
     faces();
     $('saves')
@@ -3903,6 +4190,7 @@ let S0;
     try {
       localStorage.removeItem(cpKey(slot)); // 같은 칸의 예전 캐릭터 저장 지점
     } catch (e) {}
+    S0.hs = 1;
     S0.hp = maxHp();
     document.activeElement?.blur();
     sfx.up();
