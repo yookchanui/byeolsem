@@ -28,6 +28,7 @@ let S0;
     chain: 1.5, // 서로 다른 주문 세 개를 이어 맞히면
     crowd: [1, 0.62, 0.46], // 1, 2, 3마리일 때 한 마리의 체력과 공격력
     heavy: 1.8, // 세 번째 차례마다 오는 센 공격
+    flee: [0.6, 0.2], // 도망칠 확률, 실패할 때마다 더해지는 확률
     rest: 0.2, // 이야기 전투에서 이긴 뒤 회복
   };
   /* ---------- 별빛 수련: 루미와 함께 한 단계씩 올라감. 단계의 내용은 번호로 정해져 다시 해도 같음 ---------- */
@@ -865,14 +866,14 @@ let S0;
         P.u,
         P.v,
         () =>
-          at(P.x + P.hop, P.y, 1, 1, () => {
+          at(P.x + P.hop + (B?.away || 0), P.y, 1, 1, () => {
             HSH(11.5);
             if (P.hurt > 0 && Math.sin(now * 50) > 0) g.globalAlpha = 0.55;
             hero({
               flip: P.flip,
               back: P.back,
               ph: P.ph,
-              mov: P.mov,
+              mov: P.mov || B?.away < 0,
               cast: Math.max(0, P.cast),
               look: S0.hair,
               arm: S0.wp,
@@ -893,7 +894,9 @@ let S0;
         v,
         () =>
           at(
-            q[0] + (ally.cast > 0 ? 10 * Math.sin(Math.min(1, (1.1 - ally.cast) * 4) * 1.57) : 0),
+            q[0] +
+              (B?.away || 0) +
+              (ally.cast > 0 ? 10 * Math.sin(Math.min(1, (1.1 - ally.cast) * 4) * 1.57) : 0),
             q[1],
             1,
             1,
@@ -917,10 +920,10 @@ let S0;
         u,
         v,
         () =>
-          at(q[0], q[1], 1, 1, () => {
-            const mv = Math.abs(u - pet.lu) + Math.abs(v - pet.lv) > 0.004;
+          at(q[0] + (B?.away || 0), q[1], 1, 1, () => {
+            const mv = B?.away < 0 || Math.abs(u - pet.lu) + Math.abs(v - pet.lv) > 0.004;
             if (mv && !B) pet.f = u - pet.lu - (v - pet.lv) < 0;
-            if (B) pet.f = 0;
+            if (B) pet.f = B.away < 0 && P.flip;
             pet.lu = u;
             pet.lv = v;
             HSH(9, 0.36);
@@ -2224,13 +2227,14 @@ let S0;
       )
       .join(
         '',
-      )}</div>${B.amp > 1 ? '<p class="aid">제곱 쿠키: 다음 공격 2배</p>' : ''}${B.safe ? '<p class="aid">평행 부적이 다음 피해를 막아 줘요</p>' : ''}${B.left > 0 && haveIt('menu').length ? '<button class="btn" id="pouch">아이템</button>' : ''}`;
+      )}</div>${B.amp > 1 ? '<p class="aid">제곱 쿠키: 다음 공격 2배</p>' : ''}${B.safe ? '<p class="aid">평행 부적이 다음 피해를 막아 줘요</p>' : ''}${B.left > 0 && haveIt('menu').length ? '<button class="btn" id="pouch">아이템</button>' : ''}${canFlee() ? `<button class="btn" id="flee">도망가기 (성공 확률 ${Math.round(fleeP() * 100)}%)</button>` : ''}`;
     f.scrollTop = 0;
     if ($('pouch'))
       $('pouch').onclick = () => {
         sfx.tap();
         pouch();
       };
+    if ($('flee')) $('flee').onclick = flee;
     f.querySelectorAll('[data-aim]').forEach((b) => (b.onclick = () => aim(who[b.dataset.aim])));
     f.querySelectorAll('[data-i]').forEach((b) => {
       icon(b.firstChild, 's' + b.dataset.i);
@@ -2239,6 +2243,47 @@ let S0;
         ask(+b.dataset.i);
       };
     });
+  }
+  // 안개구름에서 만난 전투에서만 도망칠 수 있음 (보스, 퀘스트의 거대 몬스터, 전투장, 수련은 안 됨)
+  const canFlee = () => B.o.fog && !B.o.fog.still;
+  const fleeP = () => Math.min(1, RULE.flee[0] + RULE.flee[1] * (B.tried || 0));
+  async function flee() {
+    const ok = Math.random() < fleeP(),
+      fog = B.o.fog;
+    show(0);
+    B.tried = (B.tried || 0) + 1;
+    P.flip = 1;
+    // 왼쪽으로 달려 나감. 막히면 얼마 못 가서 돌아옴
+    const run = async (to, ms) => {
+      const from = B.away || 0,
+        t0 = performance.now();
+      for (let t = 0, n = 0; t < 1; n++) {
+        await wait(16);
+        t = Math.min(1, (performance.now() - t0) / ms);
+        B.away = from + (to - from) * t;
+        P.ph += 0.2;
+        if (n % 8 === 0) {
+          sfx.step();
+          burst(P.x + B.away, P.y - 3, ['#d9cdb4', '#b8ab92'], 3);
+        }
+      }
+    };
+    if (ok) {
+      float('무사히 도망쳤어요!', P.x + B.gap / 2, up(92), '#c9f0b0', 17);
+      sfx.up();
+      await run(-230, 1000);
+      fog.back = now + 8; // 구름은 잠시 뒤에 다시 나타남
+      return endB();
+    }
+    await run(-34, 280);
+    sfx.no();
+    float('길이 막혔어요!', P.x + B.gap / 2, up(92), '#ffb09a', 17);
+    P.flip = 0;
+    await run(0, 320);
+    await wait(300);
+    await hitMe(1);
+    if (S0.hp <= 0) return lose();
+    menuSp();
   }
   // 이 주문을 지금 또 쓰면 몇 번째 되풀이인지
   const haveIt = (when) => Object.keys(ITEM).filter((k) => ITEM[k].when === when && S0.it[k] > 0);
