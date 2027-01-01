@@ -2787,9 +2787,11 @@ let S0;
     foeBar();
     hud();
     float(
-      ks.length > 1
-        ? `몬스터 ${ks.length}마리가 튀어나왔다!`
-        : B.now.m.n + (o.mob === 'boss' ? '이 막아섰다!' : ' 등장!'),
+      ks.includes('giant')
+        ? '전설의 머쉬룸 타이탄이 나타났다!'
+        : ks.length > 1
+          ? `몬스터 ${ks.length}마리가 튀어나왔다!`
+          : B.now.m.n + (o.mob === 'boss' ? '이 막아섰다!' : ' 등장!'),
       P.x + B.gap / 2,
       up(112),
       '#f5dfa6',
@@ -4313,18 +4315,20 @@ let S0;
     giant: {
       d: '땅속에서 수백 년을 잠들었던 거대한 버섯이에요. 서고를 뒤덮은 뿌리의 주인이에요.',
       h: '등호 조각을 찾은 뒤, 학교가 흔들리면 그 원인을 쫓아가 보세요.',
-      rare: 1,
+      myth: 1,
     },
     boss: {
       d: '뭐든 뚫는 창과 뭐든 막는 방패를 함께 들었어요. 둘 다 참일 수는 없으니, 그 이름이 모순이에요.',
       h: '시계탑 꼭대기에서 기다리고 있어요.',
-      rare: 1,
+      myth: 1,
     },
     giantC: {
+      drill: 1,
       d: '괄호 속에 괄호를 겹겹이 지고 커진 게예요. 가장 안쪽부터 차근차근 풀어야 해요.',
       h: '1화를 마친 뒤, 루미와 하는 별빛 수련 5단계에서 기다려요.',
     },
     giantS: {
+      drill: 1,
       d: '빼고 또 빼도 줄지 않는 슬라임이에요. 음수를 빼면 오히려 커지거든요.',
       h: '별빛 수련 15단계에서 기다려요.',
     },
@@ -4350,8 +4354,17 @@ let S0;
           : dex === 'comma'
             ? '루미를 만나면 함께해요.'
             : `메르카의 상점에서 기다리고 있어요.</p><p>${PET[dex].d}`;
-    return `<div id="dexcard"><canvas width="264" height="264" data-shape="${dex}" data-on="${on ? 1 : ''}"></canvas><div><h3>${on ? (m || PET[dex]).n : '???'}${m && DEX[dex].rare ? ' <em>희귀</em>' : ''}</h3><p>${about}</p></div></div>
-<h3>몬스터 <small>${met.length} / ${ms.length}</small></h3><div class="dexs">${ms.map((k) => cell(k, k in S0.mb)).join('')}</div>
+    return `<div id="dexcard"${m && DEX[dex].myth ? ' class="myth"' : ''}><canvas width="264" height="264" data-shape="${dex}" data-on="${on ? 1 : ''}"></canvas><div><h3>${on ? (m || PET[dex]).n : '???'}${m && DEX[dex].myth ? ' <em class="myth">전설</em>' : m && DEX[dex].rare ? ' <em>희귀</em>' : ''}</h3><p>${about}</p></div></div>
+${[
+  ['전설의 몬스터', (x) => x.myth, ' myth'],
+  ['안개구름 몬스터', (x) => !x.myth && !x.drill, ''],
+  ['별빛 수련 몬스터', (x) => x.drill, ''],
+]
+  .map(([t, f, c]) => {
+    const l = ms.filter((k) => f(DEX[k]));
+    return `<h3>${t} <small>${l.filter((k) => k in S0.mb).length} / ${l.length}</small></h3><div class="dexs${c}">${l.map((k) => cell(k, k in S0.mb)).join('')}</div>`;
+  })
+  .join('')}
 <h3>펫 <small>${got.length} / ${ps.length}</small></h3><div class="dexs">${ps.map((k) => cell(k, owned(k))).join('')}</div>
 <p class="aid">${met.length === ms.length ? '1화의 몬스터를 모두 만났어요! ' : ''}2화가 열리면 새로운 몬스터와 펫이 더해져요.</p>`;
   }
