@@ -1064,6 +1064,8 @@ let S0;
     g.fillRect(0, 0, W, H);
     g.setTransform(DPR * s, 0, 0, DPR * s, (-(cx - vw / 2) * s + jx) * DPR, (-cy * s + jy) * DPR);
     g.drawImage(wd.ground, bx, by, bw, bh);
+    const rooted = S0.sq === 1 && S0.scene === 'library' && mode === 'play';
+    if (rooted) ROOTS.floor();
     sun += ((B?.gone ? 1 : 0) - sun) * Math.min(1, dt * (B?.gone ? 3.2 : 5));
     if (B && sun > 0.01) sunPool();
     // 가구는 정해진 순서로, 움직이는 것은 앞뒤를 따져 사이에 끼워 그림
@@ -1087,7 +1089,8 @@ let S0;
           o.v,
           () =>
             at(o.x, o.y, 1, 1, () => {
-              if (o.fog) fogDraw(o);
+              if (o.still) ROOTS.knot();
+              else if (o.fog) fogDraw(o);
               else if (o.mob) {
                 HSH(o.mob === 'boss' ? 34 : 26);
                 mob(o.mob);
@@ -1099,6 +1102,10 @@ let S0;
             }),
         ]);
       }
+    if (rooted)
+      for (const r of ROOTS.hang)
+        if (!B || Math.abs(pr(r.u, r.v)[0] - P.x - B.gap / 2) > 175 || Math.abs(pr(r.u, r.v)[1] - P.y) > 80)
+          D.push([r.u, r.v, () => ROOTS.one(r)]);
     if (B && !B.gone)
       for (const f of B.foes) {
         if (f.hp <= 0 && f.flash <= 0) continue;
@@ -1110,11 +1117,12 @@ let S0;
           () =>
             at(
               P.x + B.gap + f.dx + f.kick,
-              P.y + f.dy,
-              B.foes.length > 1 ? 0.74 : /^giant/.test(f.k) ? 0.85 : 1,
-              B.foes.length > 1 ? 0.74 : /^giant/.test(f.k) ? 0.85 : 1,
+              P.y + f.dy - lift(f),
+              f.k === 'giant' ? 1 : B.foes.length > 1 ? 0.74 : /^giant/.test(f.k) ? 0.85 : 1,
+              f.k === 'giant' ? 1 : B.foes.length > 1 ? 0.74 : /^giant/.test(f.k) ? 0.85 : 1,
               () => {
                 HSH(f.k === 'boss' ? 34 : 26);
+                if (f.k === 'giant') ROOTS.crown();
                 if (f.flash > 0 && Math.sin(now * 50) > 0) g.globalAlpha = 0.5;
                 mob(f.k, B.mad, f.kick < -3);
                 g.globalAlpha = 1;
@@ -1616,7 +1624,7 @@ let S0;
         [x, , z] = body(f);
       Magic.dark(0.5, 1.6);
       Magic.cast(3, ally.x, ally.y, wand, 1.1);
-      Magic.pillar(x, z, 3, 46, 0.9, 0.84);
+      Magic.scales(x, body(f)[1], z);
       await wait(560);
       ally.cast = 1.1;
       await wait(300);
@@ -1989,7 +1997,7 @@ let S0;
     $('quest2').textContent = offer()
       ? '함께 퀘스트: 매쓰로드 교장과 이야기하기'
       : S0.sq === 1
-        ? '함께 퀘스트: 옛 서고의 커다란 안개구름 찾기'
+        ? '함께 퀘스트: 옛 서고 깊은 곳의 뿌리 덩어리 찾기'
         : S0.sq === 2
           ? '함께 퀘스트: 중앙 홀로 돌아가기'
           : S0.rq[1] === 1 && S0.pg < 3 && S0.scene === 'library'
@@ -2110,6 +2118,20 @@ let S0;
     lastSig = ''; // 장소를 옮기면 늘 저장 지점을 남김
     save();
     caption(SC[scene].t);
+    if (S0.sq === 1 && scene === 'library') {
+      busy = true;
+      await wait(350);
+      shake = 26;
+      sfx.hit();
+      air(1.4, 180, 60, 0.5);
+      await wait(900);
+      await say(
+        [S0.name, '바닥이 흔들려요! 저게 전부… 뿌리예요?'],
+        ['매쓰로드 교장', '벌써 여기까지 뻗었군. 뿌리를 따라가세. 가장 굵게 엉킨 곳에 그 녀석이 있을 게야.'],
+      );
+      busy = false;
+      hud();
+    }
     if (S0.sq === 2 && scene === 'yard') walkEnd();
   }
   const facing = (o) => turn(o.u - P.u, o.v - P.v);
@@ -2156,12 +2178,12 @@ let S0;
             [me, '산책이요?'],
             [
               '매쓰로드 교장',
-              '옛 서고에 루트 버섯이 하나 있는데, 뿌리가 너무 자라 책장을 밀어내고 있다네. 혼자 가기엔 심심해서 말이야.',
+              '옛 서고 바닥이 밤새 갈라졌네. 아주 오래 묵은 버섯이 깨어나, 거대한 뿌리로 책장을 밀어내고 있어. 학생들이 다치기 전에 막아야 하네.',
             ],
             ['에르미', '교장 선생님이랑 같이 싸운다고? 우와…!'],
           );
           const c = await choose(
-            '<h2>스승의 산책</h2><p>매쓰로드 교장과 함께 옛 서고의 <b>거대 루트 버섯</b>을 물리쳐요.</p><p>문제를 맞히면 교장 선생님이 이어서 공격하고, 틀리면 막아 줘요. 세 번 연속 맞히면 필살기 <b>Q.E.D.</b>가 나가요.</p><p class="purse">보상: 금화 100, 브론즈 휘장 1개</p>',
+            '<h2>스승의 산책</h2><p>매쓰로드 교장과 함께 옛 서고의 <b>거대한 뿌리</b>를 막아요.</p><p>문제를 맞히면 교장 선생님이 이어서 공격하고, 틀리면 막아 줘요. 세 번 연속 맞히면 필살기 <b>Q.E.D.</b>가 나가요.</p><p class="purse">보상: 금화 100, 브론즈 휘장 1개</p>',
             [
               ['함께 가기', 1],
               ['나중에 하기', 0],
@@ -2561,7 +2583,11 @@ let S0;
       );
       busy = true;
     }
-    if (o.id === 'giant')
+    if (o.id === 'giant') {
+      shake = 30;
+      sfx.hit();
+      air(1.2, 160, 60, 0.5);
+      await wait(500);
       await say(
         [
           '매쓰로드 교장',
@@ -2574,6 +2600,7 @@ let S0;
           'smile',
         ],
       );
+    }
     busy = true;
     menuSp();
   }
@@ -2583,6 +2610,11 @@ let S0;
   const body = (f) => {
     const y = P.y + f.dy;
     return [P.x + B.gap + f.dx, y - Math.min(54, MOB[f.k].t * (B.foes.length > 1 ? 0.37 : 0.48)), y];
+  };
+  // 회오리에 떠올랐다 내려오는 높이
+  const lift = (f) => {
+    const k = (Magic.T - f.air) / 1.3;
+    return k > 0 && k < 1 ? Math.sin(k * Math.PI) * 42 : 0;
   };
   const foeBar = () => {
     $('fn').textContent = B.now.m.n + (alive().length > 1 ? ` 외 ${alive().length - 1}마리` : '');
@@ -2969,7 +3001,9 @@ let S0;
       eff = (f, n) => Math.round(n * (f.tr?.mul[i] ?? 1));
     P.cast = 1.05;
     Magic.dark(0.42, 1.25);
-    Magic.cast(i, P.x, P.y, tip, 1.05);
+    const sp = Magic.SPELL[B.tp],
+      tk = sp.kind;
+    Magic.cast(tk, P.x, P.y, tip, 1.05);
     sfx.cast(i);
     await wait(420);
     show(0);
@@ -3007,27 +3041,25 @@ let S0;
       P.cast = 1.7;
       if (Music.sting('ult' + S0.house, S0.mv / 6.5)) Music.duck(2.4);
       else sfx.up();
-      if (all) Magic.eureka(P.x + B.gap * 0.72, P.y - 4, alive().map(body));
-      else Magic.spear(P.x, P.y, near, near[2]);
+      if (all) {
+        Magic.eureka(P.x + B.gap, P.y - 4, alive().map(body));
+        for (const f of alive()) f.air = Magic.T + Magic.ULT - 0.15;
+      } else Magic.spear(P.x, P.y, near, near[2]);
       await wait(Magic.ULT * 1000);
     } else {
-      const from = tip();
-      if (i === 0)
-        for (const k of [0, 1, 2]) Magic.lance(from, near, 0, k ? 0.8 : 1.35, 0.4, k * 0.06, [0, 34, -26][k]);
-      if (i === 1) {
-        Magic.lance(from, near, 1, 1.1, 0.4, 0, 30);
-        setTimeout(() => B && Magic.bind(near[0], near[1], 30, 0.62), 330);
-      }
-      if (i === 2) Magic.swirl(from, near, 9, 0.52);
-      if (link) for (const f of alive()) Magic.pillar(body(f)[0], body(f)[2], 3, 30, 0.8, 0.5);
-      await wait(i === 1 ? 640 : 500);
+      // 단원의 뜻을 그대로 보여 주는 공격 (src/spells.js)
+      P.cast = Math.max(P.cast, sp.t + 0.25);
+      Magic.dark(0.46, sp.t + 0.5);
+      sp.run({ a: tip(), b: near, f: near[2], hx: P.x, hy: P.y, c: sp.c, d: sp.d, kind: tk });
+      if (link) for (const f of alive()) Magic.pillar(body(f)[0], body(f)[2], 3, 30, 0.8, sp.t);
+      await wait(sp.t * 1000);
     }
     const hurt = (f, n) => {
       f.hp -= n;
       f.flash = 0.3;
       f.kick = 16;
       const [x, y, z] = body(f);
-      if (!big) Magic.hit(x, y, i, f === B.now ? 1.25 : 0.9, z - y);
+      if (!big) Magic.hit(x, y, tk, f === B.now ? 1.15 : 0.85, z - y);
     };
     if (link || all)
       for (const f of alive())
@@ -3076,7 +3108,7 @@ let S0;
     if (S0.house === 2) h += 3 + (S0.rank >> 1);
     if (h) {
       S0.hp = Math.min(maxHp(), S0.hp + h);
-      if (i === 2 && !big) Magic.swirl(near, [P.x, up(30)], 7, 0.6);
+      if (i === 2 && !big) Magic.swirl(near, [P.x, up(30)], 7, 0.6, tk);
       float('+' + h, P.x, up(76), '#c9f0b0', 15);
     }
     hud();
@@ -3148,6 +3180,12 @@ let S0;
     for (const f of alive()) {
       f.kick = big ? -70 : -48;
       await wait(B.foes.length > 1 ? 130 : 200);
+    }
+    if (alive().some((f) => f.k === 'giant')) {
+      ROOTS.erupt(P.x + 10, P.y + 4);
+      shake = 16;
+      sfx.hit();
+      await wait(260);
     }
     let d = alive().reduce((s, f) => s + f.at, 0) * k * (B.mad ? 1.2 : 1) * (big ? RULE.heavy : 1);
     if (guard) {

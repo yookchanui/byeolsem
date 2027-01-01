@@ -4,6 +4,7 @@ const Magic = {
   calm: matchMedia('(prefers-reduced-motion:reduce)').matches,
   C: ['#ff6b4a', '#4fa8ff', '#5fe08a', '#ffcf5a'],
   D: ['#ffc46b', '#b8e4ff', '#e6ffb0', '#fff3c0'], // 밝은 곁색
+  K: [0, 1, 2, 3], // 번호마다 마법진 안쪽 도형. 4번부터는 spells.js의 주문
   T: 0,
   fx: [],
   sp: [],
@@ -144,10 +145,11 @@ const Magic = {
     g.fillText(s, x, y);
   },
   // 마법진의 바깥 고리(기호가 둘러섬)와 안쪽 도형
-  rune(kind, part) {
-    const c = this.C[kind],
+  rune(id, part) {
+    const c = this.C[id],
+      kind = this.K[id],
       R = 250;
-    return this.bake('rune' + kind + part, 512, 512, () => {
+    return this.bake('rune' + id + part, 512, 512, () => {
       g.translate(256, 256);
       const pen = (f) => {
         for (const [w, a, q] of [
@@ -342,10 +344,12 @@ const Magic = {
   // 맞은 자리에서 터지는 빛. z = 크기
   hit(x, y, kind, z = 1, foot = 22) {
     const c = this.C[kind],
-      d = this.D[kind];
+      d = this.D[kind],
+      k0 = this.K[kind];
     this.add(1, 0.34, (k) => {
       this.glow(x, y, (26 + 46 * k) * z, c, 1 - k);
       this.glow(x, y, 20 * z * (1 - k), d, 1);
+      if (k0 === 1 || k0 === 2) return; // 뾰족한 빛살은 꿰뚫기만
       g.globalAlpha = (1 - k) * 0.9;
       g.fillStyle = d;
       for (let i = 0; i < 10; i++) {
@@ -359,8 +363,27 @@ const Magic = {
         g.fill();
       }
     });
+    if (k0 === 1)
+      // 감싸기: 깨진 조각이 돌며 흩어짐
+      this.add(1, 0.6, (k) => {
+        for (let i = 0; i < 9; i++) {
+          const a = i * 0.698,
+            q = (14 + 52 * (1 - (1 - k) ** 2)) * z;
+          this.tile(
+            x + Math.cos(a) * q,
+            y + Math.sin(a) * q * 0.75 + 30 * k * k,
+            (7 - 4 * k) * z,
+            1 - k,
+            c,
+            a + k * 5,
+          );
+        }
+      });
+    // 되돌리기: 물방울처럼 솟았다 떨어짐
+    if (k0 === 2)
+      this.spark(x, y, 16 * z, [c, d, '#ffffff'], 70 * Math.sqrt(z), { up: 150, g: 420, l: 0.7, r: 5 });
     this.ring(x, y + foot, 52 * z, c, 0.55);
-    this.spark(x, y, 18 * z, [c, d], 150 * Math.sqrt(z));
+    this.spark(x, y, (k0 ? 9 : 18) * z, [c, d], 150 * Math.sqrt(z));
     this.signs(x, y, 3 + z, c);
   },
   // 바닥 마법진. 펼쳐졌다가 life가 끝나면 사라짐
@@ -751,6 +774,41 @@ const Magic = {
         this.glow(x + (f[0] - x) * e, y + (f[1] - y) * e, 9 + (i % 3) * 3, i % 2 ? c : d, Math.min(1, k * 4));
       }
     });
+    // 나선 양수기처럼 물이 감겨 올라가는 회오리. 상대를 띄워 올림
+    this.add(
+      1,
+      2.3,
+      (k, t) => {
+        const up = 1 - (1 - Math.min(1, t / 0.5)) ** 2,
+          a = Math.min(1, t / 0.2) * Math.min(1, (2.3 - t) / 0.5),
+          n = 15;
+        for (let i = 0; i < n * up; i++) {
+          const q = i / n,
+            r = 34 + 62 * q ** 1.4 + 5 * Math.sin(t * 7 + i),
+            x = mx + Math.sin(t * 3 + q * 4) * 9 * q,
+            y = my + 10 - q * 190,
+            s = t * (9 - 4 * q) + i * 0.9;
+          for (const [w, h, o] of [
+            [11, '#1f8fd8', 0.35],
+            [5, '#7fe8ff', 0.5],
+            [1.8, '#ffffff', 0.95],
+          ]) {
+            g.globalAlpha = a * o * (1 - q * 0.45);
+            g.lineWidth = w;
+            g.strokeStyle = h;
+            g.beginPath();
+            g.ellipse(x, y, r, r * 0.3, 0, s, s + 3.6);
+            g.stroke();
+          }
+        }
+        if (!this.calm && t < 1.7)
+          this.spark(mx + (Math.random() - 0.5) * 130, my - Math.random() * 130, 2, ['#9feeff', d], 90, {
+            g: 300,
+            up: 90,
+          });
+      },
+      this.ULT - 0.5,
+    );
     foes.forEach((f, i) =>
       this.add(
         1,
@@ -758,9 +816,8 @@ const Magic = {
         () => 0,
         this.ULT + i * 0.12,
         () => {
-          if (!i) this.blink(0.3, '#eaffd8');
-          this.pillar(f[0], f[2], 2, 32, 0.95);
-          this.hit(f[0], f[1], 2, 1.6, f[2] - f[1]);
+          if (!i) this.blink(0.3, '#d8f4ff');
+          this.hit(f[0], f[1], 2, 1.3, f[2] - f[1]);
         },
       ),
     );
