@@ -14,7 +14,10 @@ const BGM = {
   cast1: { f: 'cast1.mp3' }, // 매쓰로드 교장의 공격: 등식의 저울
   cast2: { f: 'cast2.mp3' }, // 무한급수
   qed: { f: 'qed.mp3' }, // 증명 끝
-  ult: { f: 'ult.mp3' }, // 기숙사 필살기
+  ult: { f: 'ult.mp3' }, // 기숙사 필살기를 켤 때
+  ult0: { f: 'ult0.mp3' }, // 빗변의 창
+  ult1: { f: 'ult1.mp3' }, // 공리의 성벽
+  ult2: { f: 'ult2.mp3' }, // 유레카
   gameover: { f: 'gameover.mp3' }, // 쓰러졌을 때
   ending: { f: 'ending.mp3', len: 40, pad: 1 },
 };
@@ -81,7 +84,18 @@ const Music = {
     this.out.gain.setTargetAtTime(this.vol, t + s, 0.3);
   },
   loadStings() {
-    for (const k of ['encounter', 'victory', 'cast1', 'cast2', 'qed', 'gameover', 'ult'])
+    for (const k of [
+      'encounter',
+      'victory',
+      'cast1',
+      'cast2',
+      'qed',
+      'gameover',
+      'ult',
+      'ult0',
+      'ult1',
+      'ult2',
+    ])
       this.file(k)
         .then((d) => this.ac.decodeAudioData(d.slice(0)))
         .then((b) => (this.ready[k] = b))

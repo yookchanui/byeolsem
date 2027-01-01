@@ -450,6 +450,31 @@ let S0;
     o.start(t);
     o.stop(t + d + 0.02);
   };
+  // 바람처럼 쓸고 가는 소리. 잡음을 거른 높이를 a에서 b로 옮김
+  let noise;
+  const air = (d, a, b, v) => {
+    if (!ac || !S0.sv) return;
+    const t = ac.currentTime,
+      n = ac.createBufferSource(),
+      f = ac.createBiquadFilter(),
+      q = ac.createGain();
+    if (!noise) {
+      noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const w = noise.getChannelData(0);
+      for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
+    }
+    n.buffer = noise;
+    f.type = 'bandpass';
+    f.Q.value = 1.1;
+    f.frequency.setValueAtTime(a, t);
+    f.frequency.exponentialRampToValueAtTime(b, t + d);
+    q.gain.setValueAtTime(0.0001, t);
+    q.gain.linearRampToValueAtTime((v * S0.sv) / 8, t + d * 0.25);
+    q.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    n.connect(f).connect(q).connect(ac.destination);
+    n.start(t);
+    n.stop(t + d + 0.02);
+  };
   const sfx = {
     tap: () => tone(660, 0.07, 0.04),
     step: () => tone(150 + Math.random() * 40, 0.05, 0.018, 'sine'),
@@ -458,6 +483,22 @@ let S0;
     hit: () => {
       tone(110, 0.2, 0.14, 'square');
       tone(70, 0.25, 0.12);
+    },
+    // 주문을 욀 때 반짝이며 올라가는 소리와 맞는 순간의 소리 (0 꿰뚫기, 1 감싸기, 2 되돌리기)
+    cast: (i) => {
+      const s = [
+        [587, 784, 988, 1175, 1568],
+        [523, 659, 784, 1047, 1319],
+        [440, 587, 740, 880, 1175],
+      ][i];
+      s.forEach((f, k) => tone(f * 2, 0.35, 0.035, 'sine', k * 0.06));
+      air(0.5, 500, 4200, 0.05);
+    },
+    boom: (i, v = 1) => {
+      tone([92, 110, 130][i], 0.45, 0.16 * v);
+      tone([1568, 1319, 1760][i], 0.6, 0.05 * v, 'triangle');
+      tone([2349, 1976, 2637][i], 0.7, 0.03 * v, 'sine', 0.05);
+      air(0.4, 5200, 300, 0.14 * v);
     },
     up: () => [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.4, 0.08, 'triangle', i * 0.1)),
   };
@@ -1178,7 +1219,15 @@ let S0;
         g.globalAlpha = 1;
       }
     }
+    Magic.step(dt);
     for (let i = 0; i <= wd.ps.length; i++) {
+      if (B && i === wd.ps.length) {
+        // 싸울 때 캐릭터는 가구보다 나중에 그리므로, 어둠과 바닥 마법진은 그 사이에 둠
+        while (di < slot.length && slot[di][0] < i) slot[di++][2]();
+        Magic.veil(cx - vw, cy - vh, vw * 2, vh * 3);
+        if (B.go && !B.cut) Magic.aura(P.x, P.y, S0.house);
+        Magic.draw(0);
+      }
       while (di < slot.length && slot[di][0] <= i) slot[di++][2]();
       const p = wd.ps[i];
       if (!p) break;
@@ -1199,6 +1248,7 @@ let S0;
       g.drawImage(S1.c, x, y, S1.ww, S1.hh);
       g.globalAlpha = 1;
     }
+    if (B) Magic.draw(1);
     if (!calm) {
       g.fillStyle = '#fff0c4';
       for (let i = 0; i < 26; i++) {
@@ -1280,6 +1330,7 @@ let S0;
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     g.fillStyle = vig();
     g.fillRect(0, 0, W, H);
+    Magic.screen(W, H);
     if (capT > 0) {
       capT -= dt;
       g.globalAlpha = Math.min(1, capT, (2.4 - capT) * 3);
@@ -1504,19 +1555,26 @@ let S0;
       shake = 8;
       sfx.hit();
       foeBar();
-      burst(P.x + B.gap + f.dx, P.y + f.dy - 26, ['#f5dfa6', '#fff', '#b394d2'], 16);
+      const [x, y, z] = body(f);
+      Magic.hit(x, y, 3, Math.min(1.9, 0.7 + d / 80), z - y);
+      sfx.boom(1, 0.7);
       float(d, P.x + B.gap + f.dx, P.y + f.dy - 66, '#f5dfa6', 19);
       await wait(gap);
     };
     ally.cast = 1.1;
+    const wand = () => (B.ally === 'orr' ? [ally.x + 52, ally.y - 49] : [ally.x + 34, ally.y - 37]);
     if (B.ally === 'lumi') {
       const h = Math.round(maxHp() * (S0.tr >= 15 ? 0.18 : 0.12));
       S0.hp = Math.min(maxHp(), S0.hp + h);
       say1('루미의 빛의 손');
-      burst(P.x, up(30), ['#fff0a8', '#e6c8f0', '#fff'], 18);
+      Magic.dark(0.3, 0.9);
+      Magic.cast(3, ally.x, ally.y, wand, 0.8);
+      Magic.swirl(wand(), [P.x, up(30)], 9, 0.7, 3);
+      Magic.floor(3, P.x, P.y, 40, 0.9, 0.2);
+      sfx.cast(2);
       float('+' + h, P.x, up(76), '#c9f0b0', 15);
       hud();
-      return wait(800);
+      return wait(900);
     }
     // 교장 선생님이 나설 때는 배경음악을 낮추고 웅장한 곡을 냄. 곡마다 내리치는 순간에 맞춰 공격함
     const grand = (k, s) => {
@@ -1530,33 +1588,54 @@ let S0;
       await wait(QED * 1000);
       shake = 30;
       sfx.hit();
+      Magic.dark(0.6, 2.4);
+      Magic.blink(0.45, '#fff3d0');
+      Magic.floor(3, P.x + B.gap * 0.6, P.y, 150, 2.6);
       for (const f of alive()) {
+        const [x, y, z] = body(f);
+        Magic.pillar(x, z, 3, 62, 1.6);
+        Magic.hit(x, y, 3, 2.3, z - y);
         float(f.hp + 999, P.x + B.gap + f.dx, P.y + f.dy - 70, '#fff0a8', 24);
         f.hp = 0;
         f.flash = 0.7;
-        burst(P.x + B.gap + f.dx, P.y + f.dy - 34, ['#fff0a8', '#fff', '#f5dfa6', '#b394d2'], 46);
       }
       foeBar();
       await wait(1700);
       // 마지막 화음에 맞춰 별빛이 한 번 더 터짐
       shake = 8;
-      for (const x of [P.x, ally.x, P.x + B.gap]) burst(x, P.y - 40, ['#fff0a8', '#fff', '#f5dfa6'], 20);
+      for (const x of [P.x, ally.x, P.x + B.gap]) {
+        Magic.ring(x, P.y, 70, Magic.C[3], 0.8);
+        Magic.spark(x, P.y - 40, 22, [Magic.C[3], Magic.D[3]], 170);
+      }
       return wait(900);
     }
     if (B.run === 1) {
       grand('cast1', 2.5);
       say1('등식의 저울');
+      const f = B.now.hp > 0 ? B.now : alive()[0],
+        [x, , z] = body(f);
+      Magic.dark(0.5, 1.6);
+      Magic.cast(3, ally.x, ally.y, wand, 1.1);
+      Magic.pillar(x, z, 3, 46, 0.9, 0.84);
       await wait(560);
       ally.cast = 1.1;
       await wait(300);
-      await strike(B.now.hp > 0 ? B.now : alive()[0], 60 + 2 * B.took, 1100);
+      Magic.blink(0.22, '#fff3d0');
+      await strike(f, 60 + 2 * B.took, 1100);
       return;
     }
     grand('cast2', 3.3);
     say1('무한급수');
+    Magic.dark(0.5, 2.6);
+    Magic.cast(3, ally.x, ally.y, wand, 2.2);
     await wait(560);
     ally.cast = 1.1;
-    await wait(300);
+    await wait(100);
+    const row = alive();
+    // 별빛 창이 반씩 작아지며 차례로 날아감. 닿는 때가 음악의 타격과 맞음
+    for (let i = 0; i < 5; i++)
+      Magic.lance(wand(), body(row[i % row.length]), 3, 1.9 * 0.74 ** i, 0.2, i * 0.23, 30 - i * 12);
+    await wait(200);
     for (let d = 80, i = 0; d >= 5; d /= 2, i++) {
       const l = alive();
       if (!l.length) break;
@@ -2499,6 +2578,12 @@ let S0;
     menuSp();
   }
   const alive = () => B.foes.filter((f) => f.hp > 0);
+  // 마법이 나오는 지팡이 끝, 상대의 [가운데 x, 가운데 y, 발 y]
+  const tip = () => [P.x + 22, up(46)];
+  const body = (f) => {
+    const y = P.y + f.dy;
+    return [P.x + B.gap + f.dx, y - Math.min(54, MOB[f.k].t * (B.foes.length > 1 ? 0.37 : 0.48)), y];
+  };
   const foeBar = () => {
     $('fn').textContent = B.now.m.n + (alive().length > 1 ? ` 외 ${alive().length - 1}마리` : '');
     $('fh').style.width = Math.max(0, (B.now.hp / B.now.max) * 100) + '%';
@@ -2563,7 +2648,9 @@ let S0;
     if (!Music.sting('ult', S0.mv / 6.5)) sfx.up();
     else Music.duck(1.5);
     await wait(1550);
-    burst(P.x, up(34), [HOUSE[S0.house].c, '#fff0a8', '#fff'], 30);
+    Magic.dark(0.4, 0.8);
+    Magic.ring(P.x, P.y, 90, Magic.C[S0.house], 0.7);
+    Magic.spark(P.x, up(20), 30, [Magic.C[S0.house], Magic.D[S0.house]], 190);
     menuSp();
   }
   // 필살기를 쓸 때 주인공 그림이 지나가는 장면
@@ -2880,7 +2967,10 @@ let S0;
     if (B.o.tr && S0.weak[B.tp]) S0.weak[B.tp]--;
     const r = ROLE[i],
       eff = (f, n) => Math.round(n * (f.tr?.mul[i] ?? 1));
-    P.cast = 0.9;
+    P.cast = 1.05;
+    Magic.dark(0.42, 1.25);
+    Magic.cast(i, P.x, P.y, tip, 1.05);
+    sfx.cast(i);
     await wait(420);
     show(0);
     // 서로 다른 주문을 이어 맞히면 세 번째에 연계
@@ -2909,32 +2999,36 @@ let S0;
       burstUp = 1;
     }
     d = Math.round(d);
-    const sy = ['+', '−', '×', '÷', '=', '√', 'π'];
-    for (let k = 0; k < (calm ? 2 : 7); k++)
-      setTimeout(
-        () =>
-          B &&
-          parts.push({
-            x: P.x + 14,
-            y: up(28 + Math.random() * 12),
-            vx: B.gap * 2.1,
-            vy: -34 + Math.random() * 50,
-            g: 30,
-            l: 0.46,
-            r: 12 + Math.random() * 6,
-            c: pick(['#fff0a8', '#ffd0dc', '#d8f3f4']),
-            t: pick(sy),
-          }),
-        k * 45,
-      );
-    await wait(560);
+    const all = ult && S0.house === 2,
+      big = ult && S0.house !== 1,
+      near = body(B.now);
+    if (big) {
+      // 필살기: 음악의 세 번째 박(1.2초)에 맞춰 내리침
+      P.cast = 1.7;
+      if (Music.sting('ult' + S0.house, S0.mv / 6.5)) Music.duck(2.4);
+      else sfx.up();
+      if (all) Magic.eureka(P.x + B.gap * 0.72, P.y - 4, alive().map(body));
+      else Magic.spear(P.x, P.y, near, near[2]);
+      await wait(Magic.ULT * 1000);
+    } else {
+      const from = tip();
+      if (i === 0)
+        for (const k of [0, 1, 2]) Magic.lance(from, near, 0, k ? 0.8 : 1.35, 0.4, k * 0.06, [0, 34, -26][k]);
+      if (i === 1) {
+        Magic.lance(from, near, 1, 1.1, 0.4, 0, 30);
+        setTimeout(() => B && Magic.bind(near[0], near[1], 30, 0.62), 330);
+      }
+      if (i === 2) Magic.swirl(from, near, 9, 0.52);
+      if (link) for (const f of alive()) Magic.pillar(body(f)[0], body(f)[2], 3, 30, 0.8, 0.5);
+      await wait(i === 1 ? 640 : 500);
+    }
     const hurt = (f, n) => {
       f.hp -= n;
       f.flash = 0.3;
       f.kick = 16;
-      burst(P.x + B.gap + f.dx, P.y + f.dy - 24, [r.c, '#fff0a8', '#fff'], 14);
+      const [x, y, z] = body(f);
+      if (!big) Magic.hit(x, y, i, f === B.now ? 1.25 : 0.9, z - y);
     };
-    const all = ult && S0.house === 2;
     if (link || all)
       for (const f of alive())
         if (f !== B.now) {
@@ -2944,8 +3038,9 @@ let S0;
         }
     d = eff(B.now, d);
     hurt(B.now, d);
-    shake = 9;
+    shake = big ? 24 : link || fast ? 13 : 9;
     sfx.hit();
+    sfx.boom(i, big || link ? 1.3 : 1);
     foeBar();
     float(
       (ult && S0.house !== 1
@@ -2974,16 +3069,18 @@ let S0;
     let h = wp.heal || 0;
     if (i === 1) {
       B.shield = 1;
+      Magic.dome(P.x, up(30), 1, 42, 1.1);
       float('보호막', P.x, up(88), '#d8f3f4', 14);
     }
     if (i === 2) h += 14;
     if (S0.house === 2) h += 3 + (S0.rank >> 1);
     if (h) {
       S0.hp = Math.min(maxHp(), S0.hp + h);
+      if (i === 2 && !big) Magic.swirl(near, [P.x, up(30)], 7, 0.6);
       float('+' + h, P.x, up(76), '#c9f0b0', 15);
     }
     hud();
-    await wait(800);
+    await wait(big ? 1150 : 800);
     if (B.ally && alive().length) await allyTurn();
     if (!alive().length) return winB();
     if (B.now.hp <= 0) {
@@ -3055,18 +3152,23 @@ let S0;
     let d = alive().reduce((s, f) => s + f.at, 0) * k * (B.mad ? 1.2 : 1) * (big ? RULE.heavy : 1);
     if (guard) {
       float('항등의 방패, 피해 0', P.x + 20, up(112), '#d8f3f4', 16);
-      burst(P.x + 16, up(30), ['#d8f3f4', '#fff', '#f5dfa6'], 20);
+      Magic.dark(0.3, 0.7);
+      Magic.dome(P.x, up(32), 3, 50, 1);
+      Magic.spark(P.x + 30, up(34), 16, [Magic.C[3], '#ffffff'], 130);
       sfx.tap();
       return wait(900);
     }
     if (S0.house === 1 && B.go) {
       B.go = 0;
-      float('공리의 성벽! 피해 0', P.x + 20, up(92), '#d8f3f4', 16);
-      burst(P.x + 16, up(30), ['#8fc0e8', '#fff', '#f5dfa6'], 26);
-      sfx.tap();
-      await wait(420);
-      shake = 14;
+      float('공리의 성벽! 피해 0', P.x + 20, up(112), '#d8f3f4', 16);
+      if (Music.sting('ult1', S0.mv / 6.5)) Music.duck(2);
+      else sfx.tap();
+      Magic.wall(P.x, P.y, alive().map(body));
+      shake = 8;
+      await wait(1000);
+      shake = 20;
       sfx.hit();
+      sfx.boom(1, 1.3);
       for (const f of alive()) {
         const e = Math.round(
           f.at * (B.mad ? 1.2 : 1) * (big ? RULE.heavy : 1) * (WEAPON[S0.wp].ult ? 2.5 : 1.5),
@@ -3074,7 +3176,6 @@ let S0;
         f.hp -= e;
         f.flash = 0.4;
         f.kick = 20;
-        burst(P.x + B.gap + f.dx, P.y + f.dy - 26, ['#8fc0e8', '#fff'], 16);
         float(e, P.x + B.gap + f.dx, P.y + f.dy - 62, '#cfe6ff', 18);
       }
       foeBar();
@@ -3083,7 +3184,7 @@ let S0;
     if (B.safe) {
       B.safe = 0;
       float('평행 부적! 피해 0', P.x + 20, up(92), '#d8f3f4', 16);
-      burst(P.x + 10, up(30), ['#d8f3f4', '#fff'], 20);
+      Magic.dome(P.x, up(32), 1, 46, 1);
       sfx.tap();
       return wait(900);
     }
@@ -3094,6 +3195,7 @@ let S0;
     if (B.shield) {
       d *= 0.3;
       B.shield = 0;
+      Magic.dome(P.x, up(30), 1, 42, 0.6);
     }
     d = Math.max(1, Math.round(d));
     S0.hp -= d;
@@ -3121,6 +3223,7 @@ let S0;
   async function endB() {
     await fade(() => {
       B = null;
+      Magic.clear();
       calmFog();
       if (tune === 'none') tune = null;
       P.u = S0.u;
