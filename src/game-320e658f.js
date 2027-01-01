@@ -509,6 +509,9 @@ let S0;
       id = (u, v) =>
         Math.max(0, Math.min(ch - 1, (v / K) | 0)) * cw + Math.max(0, Math.min(cw - 1, (u / K) | 0)),
       pt = (c) => [((c % cw) + 0.5) * K, (((c / cw) | 0) + 0.5) * K];
+    // 칸마다 바닥 높이. 이웃 칸과 높이가 크게 다르면 (단의 옆면) 지나가지 못하고 계단으로만 오르내림
+    const hi = Float32Array.from(grid, (_, i) => SC[S0.scene].z(...pt(i))),
+      step = 12;
     const from = new Int32Array(grid.length).fill(-1),
       cost = new Float32Array(grid.length).fill(1e9);
     const near = (u, v, ok) => {
@@ -542,6 +545,7 @@ let S0;
             if (nx < 0 || ny < 0 || nx >= cw || ny >= ch) continue;
             const n = ny * cw + nx;
             if (!grid[n] || (dx && dy && (!grid[y * cw + nx] || !grid[ny * cw + x]))) continue;
+            if (Math.abs(hi[n] - hi[c]) > step) continue;
             const nc = cost[c] + (dx && dy ? 1.414 : 1);
             if (nc < cost[n] - 0.01) {
               cost[n] = nc;
@@ -873,8 +877,22 @@ let S0;
       }
     }
     if (!B) {
-      const tu = P.u + (P.flip ? 0.5 : -0.5) * (P.back ? -1 : 1) + 0.15,
-        tv = P.v + (P.flip ? -0.5 : 0.5) + 0.3;
+      // 펫은 주인공 곁을 따라다니되, 벽 속이나 높이가 다른 바닥으로는 가지 않음
+      const f = P.flip ? 1 : -1,
+        h = s0.z(P.u, P.v),
+        side = [f * 0.5 * (P.back ? -1 : 1) + 0.15, -f * 0.5 + 0.3],
+        [du, dv] = [
+          side,
+          [side[0], -side[1]],
+          [-side[0], side[1]],
+          [0.6, 0],
+          [-0.6, 0],
+          [0, 0.6],
+          [0, -0.6],
+        ].find(([a, b]) => wd.free(P.u + a, P.v + b) && Math.abs(s0.z(P.u + a, P.v + b) - h) < 30) || [0, 0],
+        tu = P.u + du,
+        tv = P.v + dv;
+      if (Math.abs(s0.z(pet.u, pet.v) - h) > 34) [pet.u, pet.v] = [P.u, P.v];
       pet.u += (tu - pet.u) * Math.min(1, dt * 4);
       pet.v += (tv - pet.v) * Math.min(1, dt * 4);
     }
