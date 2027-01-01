@@ -913,6 +913,22 @@
       .quest.done {
         opacity: 0.72;
       }
+      #sheet .quote {
+        color: #6a3a5a;
+      }
+      #spells .it {
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding-left: 14px;
+      }
+      #spells .it small {
+        grid-column: 1;
+      }
+      #spells .it i {
+        grid-area: 1/2/3/3;
+      }
+      #its {
+        margin-top: 8px;
+      }
       .steps {
         font-size: 24px;
         letter-spacing: 3px;
@@ -1045,42 +1061,10 @@
       #win span:nth-child(7) {
         animation-delay: 0.48s;
       }
-      #win i {
-        position: absolute;
-        top: 0;
-        bottom: 30%;
-        left: 12%;
-        width: 9%;
-        background: linear-gradient(90deg, #ffe58a00, #fff3b0cc, #ffe58a00);
-        animation: beam 1.1s ease-out both;
-      }
-      #win i:nth-child(2) {
-        left: 26%;
-        width: 6%;
-        animation-delay: 0.12s;
-      }
-      #win i:nth-child(3) {
-        left: 4%;
-        width: 5%;
-        animation-delay: 0.24s;
-      }
       @keyframes pop {
         from {
           opacity: 0;
           transform: translateY(-40px) scale(1.9);
-        }
-      }
-      @keyframes beam {
-        0% {
-          transform: scaleX(0.1);
-          opacity: 0;
-        }
-        35% {
-          opacity: 1;
-        }
-        100% {
-          transform: scaleX(1.6);
-          opacity: 0;
         }
       }
     </style>
@@ -1088,7 +1072,6 @@
       <div class="sheet"><div class="in"></div></div>
     </div>
     <div id="win" hidden role="status" aria-label="승리">
-      <i></i><i></i><i></i>
       <b
         ><span>V</span><span>I</span><span>C</span><span>T</span><span>O</span><span>R</span><span>Y</span></b
       >
@@ -1096,13 +1079,13 @@
     <div id="fade"></div>
     <script src="src/math-b0b2e996.js"></script>
     <script src="src/kit-21a68337.js"></script>
-    <script src="src/music-19dad927.js"></script>
+    <script src="src/music-c726ac9c.js"></script>
     <script src="src/assets-8838244e.js"></script>
-    <script src="src/figure-28afb9a3.js"></script>
+    <script src="src/figure-2eb81446.js"></script>
     <script src="src/sprites-46b884b0.js"></script>
-    <script src="src/world-51b73640.js"></script>
-    <script src="src/scenes-79149964.js"></script>
-    <script src="src/errand-81d4152a.js"></script>
-    <script src="src/game-0dc85975.js"></script>
+    <script src="src/world-7dbe5596.js"></script>
+    <script src="src/scenes-d9eebbe6.js"></script>
+    <script src="src/errand-03c895cd.js"></script>
+    <script src="src/game-29034d46.js"></script>
   </body>
 </html>

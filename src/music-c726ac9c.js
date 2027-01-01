@@ -4,12 +4,16 @@
 const BGM = {
   title: { f: 'title.mp3', len: 54.8571, pad: 1 },
   yard: { f: 'yard.mp3', len: 82.2857, pad: 1 },
+  shop: { f: 'shop.mp3', len: 45.7143, pad: 1 },
   library: { f: 'library.mp3', len: 57.6, pad: 1 },
   tower: { f: 'tower.mp3', len: 59.0769, pad: 1 },
   battle: { f: 'battle.mp3', len: 42.6667, pad: 1, now: true },
   boss: { f: 'boss.mp3', len: 54.8571, pad: 4.4286, intro: true },
   victory: { f: 'victory.mp3' }, // 한 번만 나오는 소리
   encounter: { f: 'encounter.mp3' },
+  cast1: { f: 'cast1.mp3' }, // 매쓰로드 교장의 공격: 등식의 저울
+  cast2: { f: 'cast2.mp3' }, // 무한급수
+  qed: { f: 'qed.mp3' }, // 증명 끝
   ending: { f: 'ending.mp3', len: 40, pad: 1 },
 };
 const Music = {
@@ -66,8 +70,16 @@ const Music = {
     src.start();
     return true;
   },
+  // s초 동안 배경음악을 거의 안 들리게 낮췄다가 되돌림
+  duck(s) {
+    if (!this.out) return;
+    const t = this.ac.currentTime;
+    this.out.gain.cancelScheduledValues(t);
+    this.out.gain.setTargetAtTime(this.vol * 0.04, t, 0.06);
+    this.out.gain.setTargetAtTime(this.vol, t + s, 0.3);
+  },
   loadStings() {
-    for (const k of ['encounter', 'victory'])
+    for (const k of ['encounter', 'victory', 'cast1', 'cast2', 'qed'])
       this.file(k)
         .then((d) => this.ac.decodeAudioData(d.slice(0)))
         .then((b) => (this.ready[k] = b))
@@ -111,7 +123,7 @@ const Music = {
     const c = this.cur;
     if (!c) return;
     const t = this.ac.currentTime;
-    this.at[c.k] = /yard|library|tower/.test(c.k) ? (c.from + t - c.t0) % BGM[c.k].len : 0;
+    this.at[c.k] = /yard|library|tower|shop/.test(c.k) ? (c.from + t - c.t0) % BGM[c.k].len : 0;
     c.gain.gain.cancelScheduledValues(t);
     c.gain.gain.setTargetAtTime(0, t, BGM[this.want]?.intro || BGM[this.want]?.now ? 0.06 : 0.25);
     c.src.stop(t + 1.5);

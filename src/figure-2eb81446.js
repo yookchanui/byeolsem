@@ -25,14 +25,14 @@ function missing(c, o) {
   st('#cdbf9d', 2.4, 'M70 210H330V600H70Z');
   g.setLineDash([]);
   words(o, () => {
-    badge('그림 파일 없음', 200, 380, 20);
-    badge(c.f, 200, 424, 15);
+    badge(c.soon ? c.soon : '그림 파일 없음', 200, 380, 20);
+    badge(c.soon ? '그림을 준비하고 있어요' : c.f, 200, 424, 15);
   });
 }
 function figure(who, o) {
   const me = who === 'me',
     c = DIALOGUE[me ? LOOK[o.hair].d : who];
-  if (!c) return missing({ f: who }, o);
+  if (!c) return missing({ soon: who }, o); // 아직 원화를 받지 않은 인물
   const a = IMG[c.f];
   if (a.failed) return missing(c, o);
   if (!usable(a)) return;
