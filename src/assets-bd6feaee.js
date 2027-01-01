@@ -255,6 +255,8 @@ const ARMS = [
   '44_chrono',
   '45_infinity',
   '46_rightangle',
+  '47_triangle',
+  '48_hypotenuse',
 ].map((n) => ({
   f: n + '.webp',
 }));

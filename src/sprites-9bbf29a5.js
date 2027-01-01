@@ -79,7 +79,7 @@ function sprite(key, o = {}) {
 }
 const breathe = (i = 0) => Math.sin(now * 2.2 + i) * 0.006;
 // 무기: 평소에는 등에 비스듬히 메고, 주문을 쓸 때는 앞으로 들어 휘두름
-function arm(i, x, y, rot, len) {
+function arm(i, x, y, rot, len, grip = 0.62) {
   const a = IMG[ARMS[i].f];
   if (!usable(a)) return;
   const k = len / a.naturalHeight;
@@ -89,13 +89,14 @@ function arm(i, x, y, rot, len) {
   drawScaled(
     a,
     (-a.naturalWidth * k) / 2,
-    -len * (i === 4 && Math.abs(rot) > 2 ? 0.2 : 0.62),
+    -len * (i === 4 && Math.abs(rot) > 2 ? 0.2 : grip),
     a.naturalWidth * k,
     len,
   );
   g.restore();
 }
-const LONG = (i) => ({ 6: 1.35 })[i] || 1; // 창은 지팡이보다 긺
+// 창은 지팡이보다 길고, 대검은 조금 큼
+const LONG = (i) => ({ 6: 1.35, 7: 1.12, 8: 1.3 })[i] || 1;
 function hero(o) {
   const L = LOOK[o.look || 0],
     s = o.flip ? -1 : 1;
@@ -112,7 +113,14 @@ function hero(o) {
       x = 20 * s;
     const i = o.arm || 0,
       swing = (0.1 + 0.9 * Math.sin(t * Math.PI)) * s;
-    arm(i, 19 * s, -20, swing + (i === 4 ? Math.PI : 0), (i === 5 ? 46 : 54) * LONG(i)); // 검은 칼끝이 위로 가게
+    arm(
+      i,
+      19 * s,
+      -20,
+      swing + (i === 4 ? Math.PI : 0),
+      (i === 5 ? 46 : 54) * LONG(i),
+      i === 7 || i === 8 ? 0.82 : 0.62,
+    ); // 검은 칼끝이 위로 가게
     halo(x, -46, 22, '#fff0a8aa');
   }
 }
