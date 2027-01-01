@@ -64,6 +64,15 @@ let S0;
     again: [1, 0.7, 0.5], // 같은 주문을 이어 쓰면 줄어드는 위력
     chain: 1.5, // 서로 다른 주문 세 개를 이어 맞히면
     crowd: [1, 0.62, 0.46], // 1, 2, 3마리일 때 한 마리의 체력과 공격력
+    // 이야기 전투에서 상대의 공격력 배수. 첫 전투는 순하고 레벨 4까지 빠르게, 그 뒤로는 천천히 세짐
+    hurt: (rank, k) =>
+      k === 'boss'
+        ? 1.25
+        : k === 'golem'
+          ? 1.5
+          : k === 'giant'
+            ? 1
+            : Math.min(0.9 + 0.3 * rank, 2 + 0.06 * rank),
     heavy: 1.8, // 세 번째 차례마다 오는 센 공격
     flee: [0.6, 0.2], // 도망칠 확률, 실패할 때마다 더해지는 확률
     rare: 0.1, // 다시 생긴 구름에서 희귀 몬스터가 나올 확률
@@ -2306,7 +2315,7 @@ let S0;
             m,
             hp,
             max: hp,
-            at: o.ms ? m.at : m.at * cut,
+            at: o.ms ? m.at : m.at * cut * (o.ar || o.fog?.still ? 1 : RULE.hurt(S0.rank, k)),
             tr: o.tr?.tr || MOB[k].tr,
             dx,
             dy,
