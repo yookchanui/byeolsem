@@ -354,7 +354,10 @@ let S0;
     streak: 0, // '꺼지지 않는 빛'을 맡은 뒤 이어서 맞힌 수
     sl: 0, // 교장의 소매를 살펴본 횟수
     tru: [], // 진실의 조각
-    sq: 0, // 함께 퀘스트 '스승의 산책': 1 함께 다니는 중, 2 거대 버섯을 이기고 돌아가는 중, 3 끝
+    mb: {}, // 몬스터 도감 { 이름표: 이긴 횟수 }. 만나기만 했으면 0
+    qk: 0, // 학교가 흔들린 사건을 겪었는지
+    rg: 0, // 서고에서 뿌리가 솟는 장면을 봤는지
+    sq: 0, // 함께 퀘스트 '흔들리는 학교': 1 함께 다니는 중, 2 거대 버섯을 이기고 돌아가는 중, 3 끝
     tip: 0,
     mv: 6,
     sv: 7,
@@ -424,7 +427,7 @@ let S0;
   function rewind() {
     const d = lastPoint() || { ...S0, u: SC[S0.scene].spawn[0], v2: SC[S0.scene].spawn[1] },
       keep = {};
-    for (const k of ['wrong', 'weak', 'ok', 'no', 'best', 'lv', 'mv', 'sv', 'hair']) keep[k] = S0[k];
+    for (const k of ['wrong', 'weak', 'ok', 'no', 'best', 'lv', 'mv', 'sv', 'hair', 'mb']) keep[k] = S0[k];
     S0 = { ...fresh(), ...d, ...keep };
     S0.hp = maxHp();
     lastSig = sig();
@@ -551,7 +554,9 @@ let S0;
   const ROUND = /pillar|plant|globe|barrel|urn|gear|anvil|staffs|cauldron|cushion/;
   const SPR = {},
     world = {};
-  const walking = () => S0.sq === 1 || S0.sq === 2;
+  let come = 0, // 교장 선생님이 다가오는 중
+    look = null; // 이야기 장면에서 잠깐 비추는 곳 [u, v]
+  const walking = () => S0.sq === 1 || S0.sq === 2 || come;
   const gone = (o) => S0.dead.includes(o.id) || (o.id === 'owl' && walking());
   const doorKey = () =>
     [S0.q >= 2, S0.q >= 3, S0.q >= 5, walking(), [1, 2].every((k) => usable(IMG[ARMS[k].f]))].join();
@@ -1056,7 +1061,11 @@ let S0;
     const T0 = pr(7, 6);
     let lx = mode === 'title' ? T0[0] : P.x + (B ? B.gap / 2 : 0),
       ty = (mode === 'title' ? T0[1] : P.y - 24) - vh * anc;
-    if (mode === 'play' && !B && $('talk').hidden && bh > vh * 0.8)
+    if (look && mode === 'play' && !B) {
+      const q = pr(...look);
+      lx = q[0];
+      ty = q[1] - 50 - vh * 0.5;
+    } else if (mode === 'play' && !B && $('talk').hidden && bh > vh * 0.8)
       ty = Math.max(by - vh * 0.1, Math.min(ty, by + bh - vh * 0.88));
     if (P.snap) {
       cx = lx;
@@ -1279,7 +1288,18 @@ let S0;
           : P.x > x + 20 && P.x < x + S1.ww - 20 && y + 20 < P.y && q[1] + p.d * Q2 > P.y);
       p.a = (p.a ?? 1) + ((hide ? 0.38 : 1) - (p.a ?? 1)) * Math.min(1, dt * 9);
       g.globalAlpha = p.a;
-      g.drawImage(S1.c, x, y, S1.ww, S1.hh);
+      const sh = rooted && p.k === 'shelf' && ROOTS.push[p.u + ',' + p.v];
+      if (sh) {
+        // 뿌리에 밀려 기운 책장. 바닥 가운데를 축으로 기울임
+        const e = ROOTS.grow(ROOTS.k, 0.3, 0.8),
+          ax = q[0] + ((p.w - p.d) * C) / 2,
+          ay = q[1] + ((p.w + p.d) * Q2) / 2;
+        g.save();
+        g.translate(ax + sh[0] * e, ay + sh[1] * e);
+        g.rotate(sh[2] * e);
+        g.drawImage(S1.c, x - ax, y - ay, S1.ww, S1.hh);
+        g.restore();
+      } else g.drawImage(S1.c, x, y, S1.ww, S1.hh);
       g.globalAlpha = 1;
     }
     if (B) Magic.draw(1);
@@ -1343,7 +1363,8 @@ let S0;
         g.strokeText(p.t, p.x, p.y);
         g.fillStyle = p.c;
         g.fillText(p.t, p.x, p.y);
-      } else star(p.x, p.y, p.r * 0.7, p.c);
+      } else if (p.d) el(p.x, p.y, p.r, p.r * 0.8, p.c);
+      else star(p.x, p.y, p.r * 0.7, p.c);
       g.globalAlpha = 1;
     }
     floats = floats.filter((p) => (p.l -= dt) > 0);
@@ -1688,7 +1709,7 @@ let S0;
           : /^pg/.test(o.id)
             ? S0.rq[1] === 1 && !S0.dead.includes(o.id)
             : o.fog
-              ? S0.books && now > (o.back || 0)
+              ? S0.books && S0.sq !== 1 && now > (o.back || 0) // 뿌리가 뒤덮은 동안에는 안개구름이 숨음
               : !gone(o),
     );
 
@@ -1795,6 +1816,34 @@ let S0;
       });
     }
   };
+  // 천장에서 떨어지거나 바닥에서 이는 먼지
+  const dust = (x, y, w, n, up = 0) => {
+    for (let i = 0; i < (calm ? 4 : n); i++)
+      parts.push({
+        x: x + (Math.random() - 0.5) * w,
+        y: y + (Math.random() - 0.5) * w * 0.4,
+        vx: (Math.random() - 0.5) * 40,
+        vy: up ? -30 - Math.random() * 90 : 20 + Math.random() * 50,
+        g: up ? 190 : 120,
+        l: 0.6 + Math.random() * 0.8,
+        r: 1.2 + Math.random() * 2.8,
+        c: pick(['#8a7660', '#6b5846', '#b09a7c']),
+        d: 1,
+      });
+  };
+  // 땅이 울림. s초 동안 커졌다가 잦아듦
+  async function rumble(s, big = 15, f) {
+    air(s, 70, 110, 1);
+    const n = Math.round(s * 10);
+    for (let i = 0; i < n; i++) {
+      const k = Math.sin(((i + 0.5) / n) * Math.PI) ** 0.6;
+      shake = Math.max(shake, big * k);
+      if (i % 2 === 0) tone(36 + Math.random() * 16, 0.34, 0.13 * k, 'triangle');
+      if (i % 5 === 2) tone(70 + Math.random() * 50, 0.16, 0.05 * k, 'square');
+      f?.((i + 1) / n);
+      await wait(100);
+    }
+  }
   const float = (s, x, y, c = '#fff6e0', z = 16) => floats.push({ s, x, y, c, z, l: 1.3 });
 
   /* ---------- 대화 장면, 아이콘, 작은 지도 ---------- */
@@ -2023,7 +2072,9 @@ let S0;
     $('quest2').textContent = offer()
       ? '함께 퀘스트: 매쓰로드 교장과 이야기하기'
       : S0.sq === 1
-        ? '함께 퀘스트: 옛 서고 깊은 곳의 뿌리 덩어리 찾기'
+        ? S0.scene === 'library'
+          ? '함께 퀘스트: 뿌리를 따라 굵게 엉킨 곳 찾기'
+          : '함께 퀘스트: 옛 서고로 가기'
         : S0.sq === 2
           ? '함께 퀘스트: 중앙 홀로 돌아가기'
           : S0.rq[1] === 1 && S0.pg < 3 && S0.scene === 'library'
@@ -2038,6 +2089,11 @@ let S0;
     document.body.classList.toggle('fighting', !!B);
   }
   let typing;
+  // 받침이 있으면 '아', 없으면 '야'를 붙여 부름
+  const call = () => {
+    const c = S0.name.charCodeAt(S0.name.length - 1) - 0xac00;
+    return S0.name + (c >= 0 && c < 11172 ? (c % 28 ? '아' : '야') : '');
+  };
   function say(...ls) {
     busy = true;
     const b = $('talk'),
@@ -2058,7 +2114,9 @@ let S0;
         if (who !== S0.name) cast[0] = who;
         moods[who === S0.name ? 'me' : who] = md || '';
         n.textContent = who;
-        const txt = (Array.isArray(line) ? line[S0.hair] : line).replaceAll('{이름}', S0.name);
+        const txt = (Array.isArray(line) ? line[S0.hair] : line)
+          .replaceAll('{이름아}', call())
+          .replaceAll('{이름}', S0.name);
         let i = 0,
           full = false;
         const end = () => {
@@ -2123,7 +2181,11 @@ let S0;
   async function go(scene, u, v) {
     busy = true;
     sfx.tap();
+    const from = S0.scene,
+      first = S0.sq === 1 && scene === 'library' && !S0.rg;
+    if (S0.sq === 1 && scene === 'library') await Promise.race([ROOTS.load(), wait(6000)]);
     await fade(() => {
+      if (first) ROOTS.k = 0;
       S0.scene = scene;
       calmFog();
       P.u = S0.u = u;
@@ -2144,30 +2206,129 @@ let S0;
     lastSig = ''; // 장소를 옮기면 늘 저장 지점을 남김
     save();
     caption(SC[scene].t);
-    if (S0.sq === 1 && scene === 'library') {
-      busy = true;
-      await wait(350);
-      shake = 26;
-      sfx.hit();
-      air(1.4, 180, 60, 0.5);
-      await wait(900);
-      await say(
-        [
-          S0.name,
-          [
-            '으악, 바닥이! 저게 전부 뿌리예요?',
-            '바닥이 울려요. …저게 전부 한 뿌리예요.',
-            '우와, 저게 전부 뿌리예요? 어디까지 이어진 거지?',
-            '하하… 저게 전부 뿌리라고요? 판이 크네요.',
-          ],
-        ],
-        ['매쓰로드 교장', '벌써 여기까지 뻗었군. 뿌리를 따라가세. 가장 굵게 엉킨 곳에 그 녀석이 있을 게야.'],
-      );
-      busy = false;
-      hud();
-    }
+    const stir = scene === 'yard' && from === 'library' && offer() && !S0.qk;
+    if (first || stir) $('quest2').hidden = true; // 무슨 일이 생길지 미리 알려 주지 않음
+    if (first) await sprout();
+    if (stir) await quake();
     if (S0.sq === 2 && scene === 'yard') walkEnd();
   }
+  // 서고에 들어서자 뿌리가 솟아 책장을 밀어내는 장면
+  async function sprout() {
+    busy = true;
+    setTune('none');
+    await wait(900);
+    await rumble(0.9, 7);
+    look = [ROOTS.u - 1, ROOTS.v];
+    await wait(700);
+    sfx.hit();
+    const [x, y] = pr(ROOTS.u, ROOTS.v);
+    await rumble(3, 20, (k) => {
+      ROOTS.k = k;
+      const a = Math.random() * TAU;
+      dust(x + Math.cos(a) * 330 * k, y + Math.sin(a) * 160 * k, 90, 9, 1);
+      if (Math.random() < 0.3) sfx.hit();
+    });
+    ROOTS.k = 1;
+    S0.rg = 1;
+    await wait(1100);
+    look = null;
+    await wait(500);
+    setTune(null);
+    await say(
+      [
+        S0.name,
+        [
+          '으악, 바닥에서 뿌리가! 책장이 다 밀려나잖아!',
+          '…뿌리예요. 책장을 통째로 밀어내고 있어요.',
+          '우와, 저게 전부 뿌리예요? 어디까지 이어진 거지?',
+          '하하… 저게 전부 뿌리라고요? 판이 크네요.',
+        ],
+      ],
+      ['매쓰로드 교장', '진동의 정체가 이거였군. 땅속 깊은 곳에서 무언가 깨어났어.'],
+      ['에르미', '뿌리가 이만하면… 주인은 대체 얼마나 크다는 거야?'],
+      ['매쓰로드 교장', '뿌리를 따라가 보세. 가장 굵게 엉킨 곳에 그 주인이 있을 게야. 내 곁을 떠나지 말게.'],
+    );
+    busy = false;
+    save();
+    hud();
+  }
+  // 등호 조각을 찾아 서고에서 나온 뒤, 학교 전체가 흔들렸다가 멎음
+  async function quake(here) {
+    S0.qk = 1;
+    busy = true;
+    ROOTS.load();
+    await wait(here ? 100 : 1300);
+    setTune('none');
+    await wait(500);
+    await rumble(2.8, 17, () => dust(P.x + (Math.random() - 0.5) * 240, P.y - 130, 120, 5));
+    shake = 0;
+    await wait(1300); // 갑자기 조용해짐
+    await say(
+      [
+        S0.name,
+        [
+          '으앗, 깜짝이야! 방금 학교가 통째로 흔들린 거 맞지?',
+          '…멎었다. 지진은 아니야. 학교 전체가 한꺼번에 울렸어.',
+          '방금 뭐였지? 땅 밑에서 뭔가 움직인 것 같았어!',
+          '어이쿠. 학교가 재채기라도 했나?',
+        ],
+      ],
+      ['에르미', '털이 다 곤두섰어…. 땅속에서 아주 큰 게 꿈틀했다고!'],
+    );
+    busy = true;
+    if (here) return setTune(null);
+    // 교장 선생님이 홀에서 걸어옴
+    const o = SC.yard.o.find((x) => x.id === 'owl');
+    come = 1;
+    build(S0.scene);
+    [ally.u, ally.v] = [o.u, o.v];
+    ally.trail = route(o.u, o.v, P.u, P.v);
+    float('!', P.x, P.y - 78, '#ffe0a0', 22);
+    setTune(null);
+    for (let i = 0; i < 60 && Math.hypot(ally.u - P.u, ally.v - P.v) > 1.5; i++) await wait(100);
+    await wait(250);
+    await say(
+      ['매쓰로드 교장', '{이름아}! 다친 데는 없나?'],
+      [
+        S0.name,
+        [
+          '네, 멀쩡해요! 방금 그건 뭐예요, 교장 선생님?',
+          '저는 괜찮아요. 교장 선생님, 방금 그 진동은 뭔가요?',
+          '괜찮아요! 교장 선생님도 느끼셨어요?',
+          '이 정도로는 끄떡없죠. 그런데 방금 그건 뭐예요?',
+        ],
+      ],
+      ['매쓰로드 교장', '학교에 무슨 일이 생긴 모양일세. 이런 울림은… 아주 오랜만이군.'],
+      ['매쓰로드 교장', '혼자 두기에는 마음이 놓이지 않는군. 같이 가 보세, {이름아}.'],
+      ['매쓰로드 교장', '우선 가장 가까운 옛 서고부터 가 볼까?'],
+    );
+    busy = true;
+    if (+(await invite())) {
+      come = 0;
+      S0.sq = 1;
+      build(S0.scene);
+      sfx.up();
+      caption('흔들리는 학교');
+      await wait(900);
+      return go('library', ...SC.library.spawn);
+    }
+    await say(['매쓰로드 교장', '그래, 서두를 것 없네. 준비가 되면 홀에 있는 나를 찾아오게.']);
+    await fade(() => {
+      come = 0;
+      build(S0.scene);
+    });
+    busy = false;
+    hud();
+    save();
+  }
+  const invite = () =>
+    choose(
+      '<h2>흔들리는 학교</h2><p>매쓰로드 교장과 함께 <b>진동이 시작된 곳</b>을 찾아요. 먼저 옛 서고부터 가 봐요.</p><p>싸울 때 문제를 맞히면 교장 선생님이 이어서 공격하고, 틀리면 막아 줘요. 세 번 연속 맞히면 필살기 <b>Q.E.D.</b>가 나가요.</p><p class="purse">보상: 금화 100, 브론즈 휘장 1개</p>',
+      [
+        ['함께 가기', 1],
+        ['나중에 하기', 0],
+      ],
+    );
   const facing = (o) => turn(o.u - P.u, o.v - P.v);
   async function use(o) {
     if (busy) return;
@@ -2215,37 +2376,20 @@ let S0;
           );
           S0.q = 1;
         } else if (offer()) {
+          if (!S0.qk) await quake(1);
           await say(
-            ['매쓰로드 교장', '마침 잘 왔네. 자네, 잠깐 이 늙은이와 산책하지 않겠나?', 'smile'],
-            [
-              me,
-              [
-                '좋아요! 어디로 가요?',
-                '…산책, 이요?',
-                '산책이요? 저 산책 좋아해요!',
-                '교장 선생님이랑 산책이라. 나쁘지 않네요.',
-              ],
-            ],
-            [
-              '매쓰로드 교장',
-              '옛 서고 바닥이 밤새 갈라졌네. 아주 오래 묵은 버섯이 깨어나, 거대한 뿌리로 책장을 밀어내고 있어. 학생들이 다치기 전에 막아야 하네.',
-            ],
-            ['에르미', '교장 선생님이랑 같이 싸운다고? 우와…!'],
+            ['매쓰로드 교장', '{이름아}, 마침 잘 왔네. 방금 그 진동이 영 마음에 걸리는군.'],
+            ['매쓰로드 교장', '땅 밑에서, 그것도 옛 서고 쪽에서 울린 것 같네. 나와 함께 가 보지 않겠나?'],
+            ['에르미', '교장 선생님이랑 같이 간다고? 우와…!'],
           );
-          const c = await choose(
-            '<h2>스승의 산책</h2><p>매쓰로드 교장과 함께 옛 서고의 <b>거대한 뿌리</b>를 막아요.</p><p>문제를 맞히면 교장 선생님이 이어서 공격하고, 틀리면 막아 줘요. 세 번 연속 맞히면 필살기 <b>Q.E.D.</b>가 나가요.</p><p class="purse">보상: 금화 100, 브론즈 휘장 1개</p>',
-            [
-              ['함께 가기', 1],
-              ['나중에 하기', 0],
-            ],
-          );
+          const c = await invite();
           if (+c) {
             [ally.u, ally.v] = [o.u, o.v];
             ally.trail = [];
             S0.sq = 1;
             build(S0.scene);
             sfx.up();
-            caption('스승의 산책');
+            caption('흔들리는 학교');
           }
         } else
           await say([
@@ -2411,7 +2555,11 @@ let S0;
       case 'arena':
         busy = false;
         if (walking())
-          return say(['매쓰로드 교장', '전투장에 내가 들어가면 반칙이지. 산책부터 마치세.', 'smile']);
+          return say([
+            '매쓰로드 교장',
+            '전투장에 내가 들어가면 반칙이지. 진동이 어디서 왔는지부터 찾아보세.',
+            'smile',
+          ]);
         if (!S0.books)
           return say([me, '전투장이야. 아직 쓸 수 있는 주문이 없어. 옛 서고에서 뜻 책을 먼저 읽고 오자.']);
         return arena();
@@ -2605,6 +2753,23 @@ let S0;
         turn: 0,
         hist: [],
       };
+      const fresh1 = [...new Set(ks)].filter((k) => !(k in S0.mb));
+      for (const k of fresh1) S0.mb[k] = 0;
+      if (fresh1.length)
+        setTimeout(
+          () =>
+            B &&
+            float(
+              fresh1.length > 1
+                ? `도감에 ${fresh1.length}마리 새로 등록!`
+                : `도감에 등록: ${MOB[fresh1[0]].n}`,
+              P.x + gap / 2,
+              P.y + 62,
+              '#c9f0b0',
+              13,
+            ),
+          1500,
+        );
       B.now = B.foes.find((f) => f.k === 'giant') || B.foes[0];
       ally.cast = 0;
       const [a, b] = SC[S0.scene].bs,
@@ -3369,6 +3534,7 @@ let S0;
       sum = (k) => Math.max(1, Math.round(B.foes.reduce((s, f) => s + (f.m[k] || 0), 0) * cut)),
       xp = sum('xp') * (S0.clover ? 2 : 1);
     S0.clover = 0;
+    for (const f of B.foes) S0.mb[f.k] = (S0.mb[f.k] || 0) + 1;
     B.gone = 1;
     burst(ex(), ey(28), ['#fff0a8', '#f7a3c0', '#6cc3cf', '#fff6e0'], 44);
     show(0);
@@ -3493,7 +3659,7 @@ let S0;
   async function walkEnd() {
     ally.back = 0;
     await say(
-      ['매쓰로드 교장', '다 왔군. 함께 걸어 주어 고맙네, {이름}.', 'smile'],
+      ['매쓰로드 교장', '이제 학교가 조용하군. 함께 싸워 주어 고맙네, {이름}.', 'smile'],
       ['매쓰로드 교장', '이건 스승이 주는 심부름값일세. 전투장에서도 통할 휘장도 하나 넣었네.'],
     );
     S0.sq = 3;
@@ -3503,7 +3669,7 @@ let S0;
     save();
     hud();
     await sheet(
-      '<h2>스승의 산책 완료</h2><p>매쓰로드 교장과 함께 거대한 뿌리를 막아 냈어요.</p><p class="purse">금화 100, 브론즈 휘장 1개를 받았어요.</p>',
+      '<h2>흔들리는 학교 완료</h2><p>매쓰로드 교장과 함께 거대한 뿌리를 막아 냈어요.</p><p class="purse">금화 100, 브론즈 휘장 1개를 받았어요.</p>',
       '고맙습니다',
     );
     busy = false;
@@ -3917,7 +4083,7 @@ let S0;
         '시계탑에 올라가 모순 이기기',
       ];
     return `<h3>1화. 사라진 등호</h3>${main.map((t, i) => (i <= S0.q ? row(t, i < 3 ? S0.q > i : S0.q > 4) : '')).join('')}${
-      S0.q >= 3 ? `<h3>함께 퀘스트</h3>${row('스승의 산책', S0.sq === 3)}` : ''
+      S0.q >= 3 ? `<h3>함께 퀘스트</h3>${row('흔들리는 학교', S0.sq === 3)}` : ''
     }${S0.q >= 5 ? `<h3>별빛 수련</h3>${row(`루미와 ${S0.tr}단계까지 돌파`, S0.tr >= 30)}` : ''}<h3>부탁 ${ERRAND.filter((_, i) => S0.rq[i] === 2).length} / ${ERRAND.length}</h3>${
       ERRAND.map((e, i) =>
         S0.rq[i]
@@ -4112,6 +4278,123 @@ let S0;
     t.drawImage(a, 66 - f.foot[0] * z, 7 - f.top * z, a.naturalWidth * z, a.naturalHeight * z);
   }
 
+  /* ---------- 도감: 만난 몬스터와 함께하는 펫. 아직 못 만난 것은 그림자로 보임 ---------- */
+  // d 소개, h 아직 못 만났을 때 보이는 실마리
+  const DEX = {
+    slime: {
+      d: '몸이 빼기(−) 모양이에요. 부딪힐 때마다 기운을 조금씩 빼 가요.',
+      h: '옛 서고의 안개구름 속에 숨어 있어요.',
+    },
+    shroom: {
+      d: '갓에 루트(√)가 새겨져 있어요. 제곱하면 처음 수가 되는 뿌리를 찾아다녀요.',
+      h: '뜻 책을 두 권 읽으면 안개구름에서 나타나요.',
+    },
+    hedge: {
+      d: '가시가 모두 더하기(+) 모양이에요. 친구를 만나면 가시부터 더해요.',
+      h: '뜻 책을 두 권 읽으면 안개구름에서 나타나요.',
+    },
+    crab: {
+      d: '집게가 괄호 모양이에요. 괄호 안에 든 것은 먼저 계산해야 직성이 풀려요.',
+      h: '뜻 책을 모두 읽으면 안개구름에서 나타나요.',
+    },
+    beetle: {
+      d: '등에 나누기(÷)를 지고 다녀요. 무엇이든 똑같이 나누고 싶어 해요.',
+      h: '뜻 책을 모두 읽으면 안개구름에서 나타나요.',
+    },
+    crane: {
+      d: '한 발로 서서 다른 발로 원을 그려요. 한 점에서 거리가 같은 점을 모두 모으면 원이 돼요.',
+      h: '뜻 책을 모두 읽으면 안개구름에서 나타나요.',
+    },
+    golem: {
+      d: '별빛이 오랫동안 굳어 생긴 희귀한 골렘이에요. 이기면 금화를 많이 줘요.',
+      h: '걷어 냈던 안개구름이 다시 생기면, 그 속에서 아주 가끔 나와요.',
+      rare: 1,
+    },
+    giant: {
+      d: '땅속에서 수백 년을 잠들었던 거대한 버섯이에요. 서고를 뒤덮은 뿌리의 주인이에요.',
+      h: '등호 조각을 찾은 뒤, 학교가 흔들리면 그 원인을 쫓아가 보세요.',
+      rare: 1,
+    },
+    boss: {
+      d: '뭐든 뚫는 창과 뭐든 막는 방패를 함께 들었어요. 둘 다 참일 수는 없으니, 그 이름이 모순이에요.',
+      h: '시계탑 꼭대기에서 기다리고 있어요.',
+      rare: 1,
+    },
+    giantC: {
+      d: '괄호 속에 괄호를 겹겹이 지고 커진 게예요. 가장 안쪽부터 차근차근 풀어야 해요.',
+      h: '1화를 마친 뒤, 루미와 하는 별빛 수련 5단계에서 기다려요.',
+    },
+    giantS: {
+      d: '빼고 또 빼도 줄지 않는 슬라임이에요. 음수를 빼면 오히려 커지거든요.',
+      h: '별빛 수련 15단계에서 기다려요.',
+    },
+  };
+  let dex = null;
+  const owned = (k) => (k === 'comma' ? S0.q >= 2 : S0.pts.includes(k));
+  function dexHTML() {
+    const ms = Object.keys(DEX),
+      ps = Object.keys(PET),
+      met = ms.filter((k) => k in S0.mb),
+      got = ps.filter(owned),
+      cell = (k, on) =>
+        `<button class="btn dex${on ? '' : ' un'}" data-dex="${k}" aria-pressed="${dex === k}"><canvas width="132" height="132" data-shape="${k}" data-on="${on ? 1 : ''}"></canvas>${on ? (MOB[k] || PET[k]).n : '???'}</button>`;
+    if (!dex || !(DEX[dex] || PET[dex])) dex = met.at(-1) || got[0] || ms[0];
+    const m = MOB[dex],
+      on = m ? dex in S0.mb : owned(dex),
+      about = m
+        ? on
+          ? `${DEX[dex].d}</p><p>${m.tr ? `<b>${m.tr.n}</b> ${m.tr.d}<br>` : ''}이긴 횟수 <b>${S0.mb[dex]}</b>번`
+          : DEX[dex].h
+        : on
+          ? `${PET[dex].d}</p><p>${S0.pt === dex ? '지금 함께 다니고 있어요.' : '상점에서 바꿔 데려갈 수 있어요.'}`
+          : dex === 'comma'
+            ? '루미를 만나면 함께해요.'
+            : `메르카의 상점에서 기다리고 있어요.</p><p>${PET[dex].d}`;
+    return `<div id="dexcard"><canvas width="264" height="264" data-shape="${dex}" data-on="${on ? 1 : ''}"></canvas><div><h3>${on ? (m || PET[dex]).n : '???'}${m && DEX[dex].rare ? ' <em>희귀</em>' : ''}</h3><p>${about}</p></div></div>
+<h3>몬스터 <small>${met.length} / ${ms.length}</small></h3><div class="dexs">${ms.map((k) => cell(k, k in S0.mb)).join('')}</div>
+<h3>펫 <small>${got.length} / ${ps.length}</small></h3><div class="dexs">${ps.map((k) => cell(k, owned(k))).join('')}</div>
+<p class="aid">${met.length === ms.length ? '1화의 몬스터를 모두 만났어요! ' : ''}2화가 열리면 새로운 몬스터와 펫이 더해져요.</p>`;
+  }
+  // 그림을 칸에 꽉 차게. 아직 못 만났으면 검은 그림자로
+  const BOX = {};
+  function shape(c) {
+    const f = FIELD[c.dataset.shape],
+      a = f && IMG[f.f],
+      t = c.getContext('2d'),
+      W1 = c.width;
+    if (!a) return;
+    const put = () => {
+      const b = (BOX[f.f] ??= (() => {
+        const n = 96,
+          o = document.createElement('canvas'),
+          q = o.getContext('2d', { willReadFrequently: true });
+        o.width = o.height = n;
+        q.drawImage(a, 0, 0, n, n);
+        const d = q.getImageData(0, 0, n, n).data;
+        let [x0, y0, x1, y1] = [n, n, 0, 0];
+        for (let i = 0; i < n * n; i++)
+          if (d[i * 4 + 3] > 60) {
+            x0 = Math.min(x0, i % n);
+            x1 = Math.max(x1, (i % n) + 1);
+            y0 = Math.min(y0, (i / n) | 0);
+            y1 = Math.max(y1, ((i / n) | 0) + 1);
+          }
+        return [x0 / n, y0 / n, (x1 - x0) / n, (y1 - y0) / n].map(
+          (v, i) => v * (i % 2 ? a.naturalHeight : a.naturalWidth),
+        );
+      })());
+      const z = (W1 * 0.92) / Math.max(b[2], b[3]);
+      t.clearRect(0, 0, W1, W1);
+      t.imageSmoothingQuality = 'high';
+      t.drawImage(a, ...b, (W1 - b[2] * z) / 2, W1 * 0.96 - b[3] * z, b[2] * z, b[3] * z);
+      if (c.dataset.on) return;
+      t.globalCompositeOperation = 'source-in';
+      t.fillStyle = '#3a2c34';
+      t.fillRect(0, 0, W1, W1);
+    };
+    usable(a) ? put() : a.addEventListener('load', put, { once: true });
+  }
+
   /* ---------- 가방 ---------- */
   let tab = 0;
   function bagHTML() {
@@ -4123,7 +4406,15 @@ let S0;
       ];
     while (items.length < 8) items.push([]);
     return (
-      `<h2>가방</h2><p>${HOUSE[S0.house].on} <b>${HOUSE[S0.house].n}</b> ${HOUSE[S0.house].k}<br>${LOOK[S0.hair].n}의 특성 <b>${LOOK[S0.hair].tn}</b>: ${LOOK[S0.hair].td}</p>${honor() ? `<p>칭호: <b>${honor()}</b></p>` : ''}<div class="row" id="tabs">${['소지품', '퀘스트', '오답노트', '설정'].map((n, i) => `<button class="btn" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`).join('')}</div>` +
+      `<h2>가방</h2><p>${HOUSE[S0.house].on} <b>${HOUSE[S0.house].n}</b> ${HOUSE[S0.house].k}<br>${LOOK[S0.hair].n}의 특성 <b>${LOOK[S0.hair].tn}</b>: ${LOOK[S0.hair].td}</p>${honor() ? `<p>칭호: <b>${honor()}</b></p>` : ''}<div class="row" id="tabs">${[
+        [0, '소지품'],
+        [1, '퀘스트'],
+        [4, '도감'],
+        [2, '오답'],
+        [3, '설정'],
+      ]
+        .map(([i, n]) => `<button class="btn" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`)
+        .join('')}</div>` +
       [
         `<div id="slots">${items.map(([k, n]) => `<div><canvas width="120" height="120" data-ic="${k || ''}"></canvas>${n || '&nbsp;'}</div>`).join('')}</div>${
           Object.keys(ITEM).some((k) => S0.it[k])
@@ -4163,6 +4454,7 @@ let S0;
               `<label class="vol"><span>${n}</span><input type="range" id="${k}" min="0" max="10" value="${S0[k]}"><output>${S0[k]}</output></label>`,
           )
           .join('')}<h3>저장</h3><button class="btn sub" id="rst">이 캐릭터를 지우고 새로 시작</button>`,
+        tab === 4 ? dexHTML() : '',
       ][tab] +
       '<button class="btn sub" id="home">저장하고 첫 화면으로</button>'
     );
@@ -4212,6 +4504,15 @@ let S0;
       sfx.tap();
       home();
     };
+    document.querySelectorAll('[data-shape]').forEach(shape);
+    document.querySelectorAll('[data-dex]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          sfx.tap();
+          dex = b.dataset.dex;
+          bag();
+        }),
+    );
     if (tab !== 3) return;
     if ($('house2')) {
       let v2 = S0.house;
@@ -4345,12 +4646,23 @@ let S0;
     opts('levels', Object.entries(LV), S0.lv, (v) => (S0.lv = v));
   }
   function play() {
+    if (!Object.keys(S0.mb).length) {
+      const was = (c, ...l) => c && l.forEach((k) => (S0.mb[k] = 1));
+      was(S0.dead.includes('m0'), 'slime');
+      was(S0.dead.includes('m1'), 'shroom');
+      was(S0.sq >= 2, 'giant', 'shroom');
+      was(S0.q >= 5, 'boss');
+    }
     calmFog();
     mode = 'play';
     busy = false;
     for (const i of ['title', 'make']) $(i).hidden = true;
     $('hud').hidden = false;
     $('stage').hidden = true;
+    come = 0;
+    look = null;
+    ROOTS.k = 1;
+    if (S0.q >= 3 && S0.sq < 2) ROOTS.load();
     S0.hp = Math.min(S0.hp, maxHp());
     P.u = S0.u;
     P.v = S0.v2;
@@ -4526,7 +4838,7 @@ let S0;
   };
   window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
   if (location.hash === '#test')
-    window.__t = { stageOf, ally, S: () => S0, P, B: () => B, route, go, fight, say, build, SC, objs }; // 자동 점검용
+    window.__t = { stageOf, ally, S: () => S0, P, B: () => B, route, go, fight, say, build, SC, objs, quake }; // 자동 점검용
   const loadNote = () => {
     const l = imgState(),
       e = $('load');

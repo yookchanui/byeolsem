@@ -831,7 +831,7 @@
       }
       #tabs:not(.two) {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(5, 1fr);
         gap: 5px;
       }
       #tabs:not(.two) .btn {
@@ -841,6 +841,58 @@
       }
       #tabs {
         margin-bottom: 10px;
+      }
+      #dexcard {
+        display: grid;
+        grid-template-columns: 116px 1fr;
+        gap: 12px;
+        align-items: center;
+        min-height: 132px;
+        padding: 8px 10px;
+        background: #e6d8b4;
+        border: 1px solid #b59a63;
+      }
+      #dexcard canvas {
+        width: 116px;
+        height: 116px;
+      }
+      #dexcard h3 {
+        margin: 0 0 3px;
+      }
+      #dexcard h3 em {
+        font:
+          700 12px 'Gothic A1',
+          sans-serif;
+        color: #7a3f9a;
+      }
+      #dexcard p {
+        margin: 0 0 4px;
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      .dexs {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .dexs .btn {
+        padding: 5px 2px;
+        font-size: 12px;
+        line-height: 1.2;
+        letter-spacing: -0.04em;
+      }
+      .dexs canvas {
+        display: block;
+        width: 58px;
+        height: 58px;
+        margin: 0 auto 3px;
+      }
+      .dexs .un {
+        color: #7d6b5a;
+      }
+      .dexs .un[aria-pressed='true'] {
+        background: #cdb684;
+        color: #3a2c34;
       }
       #slots {
         display: grid;
@@ -1254,13 +1306,13 @@
     <script src="src/music-b9240e68.js"></script>
     <script src="src/magic-a6e5bfc1.js"></script>
     <script src="src/spells-4b568fba.js"></script>
-    <script src="src/roots-be3c2f77.js"></script>
+    <script src="src/roots-87411116.js"></script>
     <script src="src/assets-9ace31c2.js"></script>
     <script src="src/figure-52afb043.js"></script>
     <script src="src/sprites-4711f7fc.js"></script>
     <script src="src/world-7dbe5596.js"></script>
     <script src="src/scenes-ad79fe24.js"></script>
     <script src="src/errand-0fd22945.js"></script>
-    <script src="src/game-fd0a41fb.js"></script>
+    <script src="src/game-1bba1c9b.js"></script>
   </body>
 </html>
