@@ -592,6 +592,28 @@ let S0;
       });
     });
   }
+  // 아직 찾지 않은 뜻 카드: 통통 튀며 갸웃거리는 빨간 물음표
+  function ask1(x, y, i) {
+    const t = now * 3.4 + i * 1.3,
+      hop = calm ? 0 : Math.abs(Math.sin(t)),
+      z = 1 + (calm ? 0 : 0.07 * Math.sin(t * 2));
+    at(x, y - hop * 8, z, 2 - z, () => {
+      halo(0, -11, 25, '#ff5a4a88');
+      if (!calm) g.rotate(Math.sin(t) * 0.2);
+      g.font = `700 32px ${FONT}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      g.lineWidth = 7;
+      g.strokeStyle = '#3a0d12';
+      g.strokeText('?', 0, -11);
+      g.lineWidth = 3.4;
+      g.strokeStyle = '#fff3dc';
+      g.strokeText('?', 0, -11);
+      g.fillStyle = '#e0322b';
+      g.fillText('?', 0, -11);
+    });
+  }
   const inFront = (u, v, p) => u >= p.u + p.w - 0.02 || v >= p.v + p.d - 0.02;
   function draw(t) {
     requestAnimationFrame(draw);
@@ -973,9 +995,7 @@ let S0;
       for (const o of objs()) {
         if (o.fog || o.deco) continue;
         if (o.w != null && !S0.wd.includes(o.w)) {
-          const k = Math.max(0, Math.sin(now * 2.2 + o.w * 1.7));
-          halo(o.x, o.y - o.h * 0.6, 13, '#fff0b466');
-          star(o.x, o.y - o.h * 0.6, 2.5 + 3.5 * k, '#fff0b4', 0.6);
+          ask1(o.x, o.y - (o === P.near ? o.h + 14 : o.h * 0.62), o.w); // 가까이 가면 이름표 위로
         }
         const h = o.mob ? MOB[o.mob].t : o.h;
         if (!vis(o.x, o.y, 90, h + 60)) continue;
