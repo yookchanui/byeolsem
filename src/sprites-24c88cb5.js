@@ -95,23 +95,24 @@ function arm(i, x, y, rot, len) {
   );
   g.restore();
 }
+const LONG = (i) => ({ 6: 1.35 })[i] || 1; // 창은 지팡이보다 긺
 function hero(o) {
   const L = LOOK[o.look || 0],
     s = o.flip ? -1 : 1;
-  if (!o.cast && !o.back) arm(o.arm || 0, -3 * s, -26, 0.62 * s, 58);
+  if (!o.cast && !o.back) arm(o.arm || 0, -3 * s, -26, 0.62 * s, 58 * LONG(o.arm));
   sprite(
     o.back ? L.b : L.f,
     o.mov
       ? { flip: o.flip, lean: 0.02, ph: o.ph * 0.62 }
       : { flip: o.flip, sq: breathe(), lean: o.cast ? 0.07 : 0, dx: o.cast ? 3 : 0 },
   );
-  if (o.back && !o.cast) arm(o.arm || 0, 0, -27, -0.62 * s, 58);
+  if (o.back && !o.cast) arm(o.arm || 0, 0, -27, -0.62 * s, 58 * LONG(o.arm));
   if (o.cast) {
     const t = Math.min(1, Math.max(0, (0.9 - o.cast) / 0.45)),
       x = 20 * s;
     const i = o.arm || 0,
       swing = (0.1 + 0.9 * Math.sin(t * Math.PI)) * s;
-    arm(i, 19 * s, -20, swing + (i === 4 ? Math.PI : 0), i === 5 ? 46 : 54); // 검은 칼끝이 위로 가게
+    arm(i, 19 * s, -20, swing + (i === 4 ? Math.PI : 0), (i === 5 ? 46 : 54) * LONG(i)); // 검은 칼끝이 위로 가게
     halo(x, -46, 22, '#fff0a8aa');
   }
 }

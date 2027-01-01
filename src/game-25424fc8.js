@@ -53,7 +53,7 @@ let S0;
       t: 104,
       tr: { n: '빛나는 수정', d: '차례마다 체력을 조금 회복해요', mul: [0.9, 1, 1.15], heal: 0.05 },
     },
-    giant: { n: '거대 루트 버섯', hp: 1600, at: 40, xp: 80, gold: 40, t: 150 },
+    giant: { n: '머쉬룸 타이탄', hp: 1600, at: 40, xp: 80, gold: 40, t: 168 },
     giantS: { n: '거대 빼기 슬라임', hp: 140, at: 11, xp: 60, gold: 0, t: 92 },
     giantC: { n: '거대 괄호 게', hp: 150, at: 13, xp: 70, gold: 0, t: 134 },
     boss: { n: '모순', hp: 230, at: 13, xp: 80, gold: 60, t: 128 },
@@ -139,6 +139,12 @@ let S0;
       [4, 28],
     ],
   ]; // 몬스터가 서는 자리
+  // 머쉬룸 타이탄과 싸울 때: 가운데 뒤에 타이탄, 앞쪽 아래에 루트 버섯 둘
+  const LAIR = [
+    [-62, 26],
+    [-22, -18],
+    [30, 40],
+  ];
   const FOE = {
     slime: [63, 7],
     shroom: [70, 8.5],
@@ -187,6 +193,7 @@ let S0;
       d: '직각의 창. 주문 위력 +9, 세 주문 연계가 더 세짐',
       gold: 700,
       badge: [1, 2],
+      ready: 1,
     },
     {
       n: '트라이앵글 소드',
@@ -1118,8 +1125,24 @@ let S0;
             at(
               P.x + B.gap + f.dx + f.kick,
               P.y + f.dy - lift(f),
-              f.k === 'giant' ? 1 : B.foes.length > 1 ? 0.74 : /^giant/.test(f.k) ? 0.85 : 1,
-              f.k === 'giant' ? 1 : B.foes.length > 1 ? 0.74 : /^giant/.test(f.k) ? 0.85 : 1,
+              f.k === 'giant'
+                ? 1
+                : B.foes[1]?.k === 'giant'
+                  ? 0.62
+                  : B.foes.length > 1
+                    ? 0.74
+                    : /^giant/.test(f.k)
+                      ? 0.85
+                      : 1,
+              f.k === 'giant'
+                ? 1
+                : B.foes[1]?.k === 'giant'
+                  ? 0.62
+                  : B.foes.length > 1
+                    ? 0.74
+                    : /^giant/.test(f.k)
+                      ? 0.85
+                      : 1,
               () => {
                 HSH(f.k === 'boss' ? 34 : 26);
                 if (f.k === 'giant') ROOTS.crown();
@@ -2545,7 +2568,7 @@ let S0;
         foes: ks.map((k, i) => {
           const m = o.ms?.[i] || o.m || MOB[k],
             hp = Math.round(o.ms ? m.hp : (m.hp + (o.again ? S0.rank * 5 : 0)) * cut),
-            [dx, dy] = SPOT[ks.length - 1][i];
+            [dx, dy] = (ks.includes('giant') ? LAIR : SPOT[ks.length - 1])[i];
           return {
             k,
             m,
@@ -3477,7 +3500,7 @@ let S0;
     save();
     hud();
     await sheet(
-      '<h2>스승의 산책 완료</h2><p>매쓰로드 교장과 함께 거대 루트 버섯을 물리쳤어요.</p><p class="purse">금화 100, 브론즈 휘장 1개를 받았어요.</p>',
+      '<h2>스승의 산책 완료</h2><p>매쓰로드 교장과 함께 거대한 뿌리를 막아 냈어요.</p><p class="purse">금화 100, 브론즈 휘장 1개를 받았어요.</p>',
       '고맙습니다',
     );
     busy = false;
@@ -4069,7 +4092,7 @@ let S0;
     if (w) {
       const z = Math.min(124 / a.naturalHeight, 124 / a.naturalWidth);
       t.translate(66, 66);
-      if (k < 5) t.rotate(0.5);
+      if (a.naturalHeight > a.naturalWidth * 1.6 && k !== '5') t.rotate(0.5);
       t.imageSmoothingQuality = 'high';
       t.drawImage(
         a,

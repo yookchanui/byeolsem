@@ -159,7 +159,7 @@ const FIELD = {
   lumiCast: { f: '29_lumi_cast.webp', h: 63, top: 54, foot: [612, 1195] },
   giantS: { f: '10_minus_slime.webp', h: 88, top: 337, foot: [660, 985] },
   giantC: { f: '12_parenthesis_crab.webp', h: 128, top: 68, foot: [625, 1130] },
-  giant: { f: '11_root_mushroom.webp', h: 142, top: 57, foot: [645, 1172] },
+  giant: { f: '84_mushroom_titan.webp', h: 156, top: 17, foot: [650, 1185] },
   comma: {
     f: '09_comma_field.webp',
     h: 43,
@@ -247,7 +247,15 @@ const LOOK = [
   },
 ];
 // 무기 그림. game.js의 WEAPON과 같은 순서
-const ARMS = ['40_trainee', '41_silver', '42_luna', '43_starlord', '44_chrono', '45_infinity'].map((n) => ({
+const ARMS = [
+  '40_trainee',
+  '41_silver',
+  '42_luna',
+  '43_starlord',
+  '44_chrono',
+  '45_infinity',
+  '46_rightangle',
+].map((n) => ({
   f: n + '.webp',
 }));
 // 아이템 그림. errand.js의 ITEM과 같은 이름.
