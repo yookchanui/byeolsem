@@ -16,6 +16,43 @@ let S0;
     slime: { n: '빼기 슬라임', hp: 70, at: 8, xp: 20, gold: 8, t: 52 },
     shroom: { n: '루트 버섯', hp: 86, at: 9, xp: 26, gold: 10, t: 84 },
     crab: { n: '괄호 게', hp: 104, at: 11, xp: 32, gold: 12, t: 80 },
+    hedge: {
+      n: '더하기 고슴도치',
+      hp: 78,
+      at: 9,
+      xp: 24,
+      gold: 9,
+      t: 64,
+      tr: { n: '더하기 가시', d: '꿰뚫기가 덜 통하고, 감싸기에 약해요', mul: [0.6, 1.4, 1] },
+    },
+    beetle: {
+      n: '나누기 딱정벌레',
+      hp: 96,
+      at: 9,
+      xp: 30,
+      gold: 11,
+      t: 56,
+      tr: { n: '단단한 등껍질', d: '감싸기가 덜 통하고, 되돌리기에 약해요', mul: [1, 0.6, 1.4] },
+    },
+    crane: {
+      n: '콤파스 두루미',
+      hp: 84,
+      at: 10,
+      xp: 32,
+      gold: 13,
+      t: 104,
+      tr: { n: '빠른 회전', d: '센 공격을 두 차례마다 해요', mul: [1, 1.15, 1], quick: 1 },
+    },
+    // 가끔만 나오는 희귀 몬스터
+    golem: {
+      n: '별빛 수정 골렘',
+      hp: 170,
+      at: 12,
+      xp: 70,
+      gold: 60,
+      t: 104,
+      tr: { n: '빛나는 수정', d: '차례마다 체력을 조금 회복해요', mul: [0.9, 1, 1.15], heal: 0.05 },
+    },
     giant: { n: '거대 루트 버섯', hp: 1600, at: 40, xp: 80, gold: 40, t: 150 },
     giantS: { n: '거대 빼기 슬라임', hp: 140, at: 11, xp: 60, gold: 0, t: 92 },
     giantC: { n: '거대 괄호 게', hp: 150, at: 13, xp: 70, gold: 0, t: 134 },
@@ -29,6 +66,7 @@ let S0;
     crowd: [1, 0.62, 0.46], // 1, 2, 3마리일 때 한 마리의 체력과 공격력
     heavy: 1.8, // 세 번째 차례마다 오는 센 공격
     flee: [0.6, 0.2], // 도망칠 확률, 실패할 때마다 더해지는 확률
+    rare: 0.1, // 다시 생긴 구름에서 희귀 몬스터가 나올 확률
     rest: 0.2, // 이야기 전투에서 이긴 뒤 회복
   };
   /* ---------- 별빛 수련: 루미와 함께 한 단계씩 올라감. 단계의 내용은 번호로 정해져 다시 해도 같음 ---------- */
@@ -57,7 +95,7 @@ let S0;
       cnt = big ? 1 : n < 3 ? n : [1, 2, 1, 3, 2][(n * 3) % 5],
       ks = big
         ? [n % 10 === 0 ? 'boss' : ['giantC', 'giantS'][((n - 5) / 10) % 2]]
-        : Array.from({ length: cnt }, (_, i) => ['slime', 'shroom', 'crab'][(n + i * 2 + ((n / 4) | 0)) % 3]),
+        : Array.from({ length: cnt }, (_, i) => KINDS[(n * 5 + i * 2 + ((n / 4) | 0)) % 6]),
       tr = n < 3 ? null : TRAIT[(n + ((n / 5) | 0)) % 5],
       hpx = (0.8 + 0.09 * n) * RULE.crowd[cnt - 1],
       atx = (0.9 + 0.07 * n) * RULE.crowd[cnt - 1];
@@ -78,6 +116,8 @@ let S0;
       gold: 5 + Math.min(10, (n / 3) | 0) + (MILE[n] || (n > 30 && big ? 150 : 0)),
     };
   }
+  // 보통 몬스터. 뜻 책을 읽을수록 앞에서부터 더 많이 나옴
+  const KINDS = ['slime', 'shroom', 'hedge', 'crab', 'beetle', 'crane'];
   const SPOT = [
     [[0, 0]],
     [
@@ -90,7 +130,15 @@ let S0;
       [4, 28],
     ],
   ]; // 몬스터가 서는 자리
-  const FOE = { slime: [63, 7], shroom: [70, 8.5], crab: [77, 10], boss: [95, 9.5] }; // 전투장 기본 체력과 공격력
+  const FOE = {
+    slime: [63, 7],
+    shroom: [70, 8.5],
+    crab: [77, 10],
+    hedge: [66, 8],
+    beetle: [75, 8.5],
+    crane: [70, 9.5],
+    boss: [95, 9.5],
+  }; // 전투장 기본 체력과 공격력
   /* 상점과 전투장 숫자는 여기서 고칩니다. badge = [전투장 등급 번호, 필요한 휘장 수] */
   const WEAPON = [
     { n: '견습 완드', p: 0, d: '입학할 때 받은 지팡이' },
@@ -190,6 +238,9 @@ let S0;
     clr: 0,
     tr: 0, // 별빛 수련에서 깬 단계
     weak: {}, // 단원마다 틀린 만큼 쌓이고, 수련에서 맞히면 줄어듦
+    met2: 0, // 브란, 토비, 리나와 처음 인사했는지
+    met3: 0,
+    met4: 0,
     it: {}, // 아이템 개수
     gift: 0, // 메르카의 첫 선물을 받았는지
     clover: 0, // 네잎 수첩을 펼쳐 둠
@@ -831,7 +882,7 @@ let S0;
                 HSH(o.mob === 'boss' ? 34 : 26);
                 mob(o.mob);
               } else {
-                if (/owl|lumi|merca|smith|^sell/.test(o.id)) HSH(12);
+                if (/owl|lumi|merca|smith|bran|toby|lina|^sell/.test(o.id)) HSH(12);
                 else if (!o.deco) HSH(20, 0.35);
                 o.d();
               }
@@ -859,6 +910,7 @@ let S0;
                 g.globalAlpha = 1;
               },
             ),
+          1,
         ]);
       }
     if (mode === 'play')
@@ -940,7 +992,7 @@ let S0;
         if (m + 42 < (p.u - p.v - p.d) * C || m - 42 > (p.u + p.w - p.v) * C) return;
         if (inFront(d[0], d[1], p)) i = k + 1;
       });
-      return [i, d[0] + d[1], d[2]];
+      return [d[3] ? wd.ps.length : i, d[0] + d[1], d[2]]; // 싸우는 몬스터는 가구에 가려지지 않음
     }).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     let di = 0;
     if (ripple) {
@@ -1432,7 +1484,9 @@ let S0;
     const again = S0.dead.includes(o.id),
       [lo, hi] = again ? [1, 3] : o.fog,
       n = lo + ((Math.random() * (hi - lo + 1)) | 0),
-      pool = ['slime', 'shroom', 'crab'].slice(0, Math.max(1, Math.min(3, S0.books)));
+      pool = KINDS.slice(0, [1, 1, 3, 6][Math.min(3, S0.books)]);
+    if (again && S0.q >= 3 && Math.random() < RULE.rare)
+      return { id: o.id, fog: o, again: 0, foes: ['golem'] };
     return { id: o.id, fog: o, again, foes: Array.from({ length: n }, () => pick(pool)) };
   }
   const burst = (x, y, cs, n = 22) => {
@@ -1968,6 +2022,56 @@ let S0;
       case 'shop':
         for (const [i, f] of [1568, 2093].entries()) tone(f, 0.5, 0.05, 'sine', i * 0.13); // 문에 달린 종
         return go('shop', ...SC.shop.spawn);
+      case 'bran':
+        if (!S0.met2) {
+          S0.met2 = 1;
+          await say(
+            ['브란', '하하하! 새 얼굴이군! 나는 전투장을 맡고 있는 브란이다. 이 문 너머가 바로 전투장이지!'],
+            [me, '가슴에 달린 깃발은 뭐예요?'],
+            ['브란', '다섯 등급을 모두 이긴 증표다. 브론즈부터 다이아몬드까지, 한 칸도 건너뛴 적이 없지!'],
+          );
+        } else await say(['브란', next('bran', BRAN)]);
+        if (S0.books && !walking()) {
+          const c = await choose('<h2>브란</h2><p>전투장에 들어갈까요?</p>', [
+            ['전투장 들어가기', 1],
+            ['다음에 할게요', 0],
+          ]);
+          busy = false;
+          if (+c) return arena();
+        }
+        break;
+      case 'toby':
+        if (!S0.met3) {
+          S0.met3 = 1;
+          await say(
+            ['토비', '앗, 가까이 오지 마! 이거 지금 터질지도… 아, 괜찮다. 연기만 났네.'],
+            [me, '너는 누구야?'],
+            [
+              '토비',
+              '토비! 실험을 아주 좋아하는 1학년이야. 참, 메르카 아줌마네 물약 이름표… 그거 내가 섞은 거 비밀이다?',
+            ],
+          );
+        } else await say(['토비', next('toby', TOBY)]);
+        break;
+      case 'lina':
+        if (!S0.met4) {
+          S0.met4 = 1;
+          await say(
+            ['리나', '어서 와. 나는 도서부 리나야. 서고에서는 목소리를 조금만 낮춰 줄래?'],
+            [me, '혹시 루미를 알아? 뜻 책이 여기 있다고 알려 줬어.'],
+            [
+              '리나',
+              '루미…? 이상하네. 나는 책을 빌려 간 학생 이름을 전부 외우는데, 그 이름은 한 번도 적은 적이 없어.',
+            ],
+          );
+        } else
+          await say([
+            '리나',
+            S0.rq[1] === 1 && S0.pg < 3
+              ? `쪽지는 아직 ${3 - S0.pg}장 남았어. 느낌표가 떠 있는 바닥을 살펴봐 줘.`
+              : next('lina', LINA),
+          ]);
+        break;
       case 'merca':
       case 'smith':
         return keeperTalk(o.id);
@@ -2116,7 +2220,18 @@ let S0;
           const m = o.ms?.[i] || o.m || MOB[k],
             hp = Math.round(o.ms ? m.hp : (m.hp + (o.again ? S0.rank * 5 : 0)) * cut),
             [dx, dy] = SPOT[ks.length - 1][i];
-          return { k, m, hp, max: hp, at: o.ms ? m.at : m.at * cut, tr: o.tr?.tr, dx, dy, kick: 0, flash: 0 };
+          return {
+            k,
+            m,
+            hp,
+            max: hp,
+            at: o.ms ? m.at : m.at * cut,
+            tr: o.tr?.tr || MOB[k].tr,
+            dx,
+            dy,
+            kick: 0,
+            flash: 0,
+          };
         }),
         ally: o.id === 'spar' ? 'lumi' : walking() && o.fog ? 'orr' : null,
         left: o.ar ? 1 : 2, // 한 전투에서 쓸 수 있는 아이템 수
@@ -2213,7 +2328,7 @@ let S0;
     show(1);
     const ts = TOPICS[S0.lv];
     const who = alive();
-    f.innerHTML = `${B.ally === 'orr' ? `<p class="aid">매쓰로드의 증명 ${'◆'.repeat(Math.min(3, B.run))}${'◇'.repeat(Math.max(0, 3 - B.run))} 세 번 연속 맞히면 Q.E.D.</p>` : ''}${who.length > 1 ? `<div class="row" id="aim">${who.map((x, i) => `<button class="btn" data-aim="${i}" aria-pressed="${x === B.now}">${x.m.n}</button>`).join('')}</div>` : ''}${B.o.tr?.tr ? `<p class="aid">${B.o.tr.tr.n}: ${B.o.tr.tr.d}</p>` : ''}${B.o.tr?.rule ? `<p class="aid">규칙: ${TWIST[B.o.tr.rule]}</p>` : ''}<h3>${B.mad ? '모순이 방금 쓴 주문을 막고 있어요' : '어떤 주문을 쓸까요?'}</h3>${
+    f.innerHTML = `${B.ally === 'orr' ? `<p class="aid">매쓰로드의 증명 ${'◆'.repeat(Math.min(3, B.run))}${'◇'.repeat(Math.max(0, 3 - B.run))} 세 번 연속 맞히면 Q.E.D.</p>` : ''}${who.length > 1 ? `<div class="row" id="aim">${who.map((x, i) => `<button class="btn" data-aim="${i}" aria-pressed="${x === B.now}">${x.m.n}</button>`).join('')}</div>` : ''}${B.now.tr ? `<p class="aid">${B.now.tr.n}: ${B.now.tr.d}</p>` : ''}${B.o.tr?.rule ? `<p class="aid">규칙: ${TWIST[B.o.tr.rule]}</p>` : ''}<h3>${B.mad ? '모순이 방금 쓴 주문을 막고 있어요' : '어떤 주문을 쓸까요?'}</h3>${
       heavy()
         ? '<p class="warn">상대가 힘을 모으고 있어요! 이번 공격은 아주 세요.</p>'
         : S0.books > 2 && B.hist.length === 2
@@ -2865,7 +2980,7 @@ let S0;
       last = '';
     for (let r = 0; r < 3; r++) {
       const end = r === 2,
-        k = end && +t === 4 ? 'boss' : pick(['slime', 'shroom', 'crab'].filter((x) => x !== last)),
+        k = end && +t === 4 ? 'boss' : pick(KINDS.filter((x) => x !== last)),
         b = MOB[k],
         ar = {};
       last = k;
@@ -3210,7 +3325,8 @@ let S0;
   }
 
   /* ---------- 상점: 금화와 휘장이 모두 있어야 삼 ---------- */
-  const said = {}; // 점원마다 지난번에 한 말
+  const said = {}; // 사람마다 지난번에 한 말
+  const next = (who, l) => l[(said[who] = ((said[who] ?? -1) + 1) % l.length)];
   const line = (who, kind) => {
     const l = KEEP[who][kind],
       k = who + kind;
