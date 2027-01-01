@@ -277,6 +277,12 @@ for (const n of [
 ])
   GOODS[n.slice(3)] = { f: n + '.webp' };
 const IMG = {};
+// 녹스가 스며든 몬스터: tools/nox.py가 원화에 검은 잉크를 입혀 만든 그림. 좌표는 원화의 0.64배
+const NOX = 0.64;
+for (const k of ['slime', 'shroom', 'hedge', 'crab', 'beetle', 'crane']) {
+  const c = FIELD[k];
+  FIELD['x' + k] = { ...c, f: 'nox/' + k + '.webp', top: c.top * NOX, foot: c.foot.map((n) => n * NOX) };
+}
 for (const c of [
   DIALOGUE['주인공'],
   ...Object.values(FIELD),
@@ -300,48 +306,6 @@ const imgState = () => {
     failed: v.filter(([, a]) => a.failed).map(([f]) => f),
   };
 };
-// 보랏빛 마법에 씐 몬스터: 원화의 모양은 그대로 두고 색만 보라로 물들임
-for (const k of ['slime', 'shroom', 'hedge', 'crab', 'beetle', 'crane']) {
-  const c = FIELD[k],
-    a = IMG[c.f],
-    f = 'nox:' + c.f,
-    v = document.createElement('canvas');
-  v.complete = false;
-  v.naturalWidth = 0;
-  IMG[f] = v;
-  FIELD['x' + k] = { ...c, f };
-  const dye = () => {
-    const z = 0.6,
-      w = (v.width = Math.ceil(a.naturalWidth * z)),
-      h = (v.height = Math.ceil(a.naturalHeight * z)),
-      t = v.getContext('2d');
-    t.imageSmoothingQuality = 'high';
-    t.drawImage(a, 0, 0, w, h);
-    t.globalCompositeOperation = 'color'; // 밝고 어두운 결은 남기고 빛깔만 바꿈
-    t.globalAlpha = 0.7;
-    t.fillStyle = '#8a3cf0';
-    t.fillRect(0, 0, w, h);
-    t.globalCompositeOperation = 'multiply'; // 아래로 갈수록 짙게
-    t.globalAlpha = 1;
-    const q = t.createLinearGradient(0, 0, 0, h);
-    q.addColorStop(0, '#f2dcff');
-    q.addColorStop(1, '#8d76c4');
-    t.fillStyle = q;
-    t.fillRect(0, 0, w, h);
-    t.globalCompositeOperation = 'destination-in';
-    t.drawImage(a, 0, 0, w, h);
-    // 좌표는 원본 크기를 기준으로 하므로 비율을 함께 적음
-    const s = FIELD['x' + k];
-    s.top = c.top * z;
-    s.foot = c.foot.map((n) => n * z);
-    v.naturalWidth = w;
-    v.naturalHeight = h;
-    v.complete = true;
-    v.dispatchEvent(new Event('load'));
-  };
-  a.addEventListener('error', () => (v.complete = v.failed = true));
-  a.complete && a.naturalWidth ? dye() : a.addEventListener('load', dye, { once: true });
-}
 const usable = (a) => a.complete && a.naturalWidth > 0;
 // 큰 원본을 작게 그릴 때 거칠어지지 않도록 절반씩 줄인 복사본을 만들어 둠 (모양과 색은 원본 그대로)
 const MIP = new Map();

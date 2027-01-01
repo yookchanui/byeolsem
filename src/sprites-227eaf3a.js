@@ -140,9 +140,9 @@ function petDraw(o) {
 function mob(k, mad, atk) {
   if (k === 'boss') halo(0, -58, 84, mad ? '#e0607c77' : '#5c4f7c66');
   if (k[0] === 'x') {
-    // 마법에 씐 몬스터를 감도는 보랏빛
+    // 녹스가 스며든 몬스터를 감도는 보랏빛
     const h = FIELD[k].h * 0.5;
-    halo(0, -h, h * 1.9, '#a24dff' + ((95 + 45 * Math.sin(now * 2.6)) | 0).toString(16));
+    halo(0, -h, h * 1.9, '#a24dff' + ((80 + 35 * Math.sin(now * 2.6)) | 0).toString(16));
     for (let i = 0; i < 8; i++) {
       const t = (now * 0.35 + i * 0.125) % 1;
       Magic.glow(
