@@ -932,6 +932,7 @@ let S0;
             });
             g.globalAlpha = 1;
           }),
+        B,
       ]);
     if (mode === 'play' && (B ? B.ally : walking())) {
       const w = B?.ally || 'orr',
@@ -962,6 +963,7 @@ let S0;
               else sprite(ally.back && !B ? 'orrBack' : w, { flip: !B && ally.flip, sq: breathe(3) });
             },
           ),
+        B,
       ]);
     }
     if (S0.q >= 2 && mode === 'play') {
@@ -982,6 +984,7 @@ let S0;
             pet.ph = (pet.ph || 0) + dt * 13;
             petDraw({ k: S0.pt, flip: pet.f, mov: mv, ph: pet.ph });
           }),
+        B,
       ]);
     }
     const slot = D.map((d) => {
@@ -993,7 +996,7 @@ let S0;
         // 계단 위와 계단참에 선 것은 계단보다 늘 나중에 그림 (발이 계단 밑으로 들어가지 않게)
         if (inFront(d[0], d[1], p) || (p.k === 'steps' && s0.z(d[0], d[1]) > 0)) i = k + 1;
       });
-      return [d[3] ? wd.ps.length : i, d[0] + d[1], d[2]]; // 싸우는 몬스터는 가구에 가려지지 않음
+      return [d[3] ? wd.ps.length : i, d[0] + d[1], d[2]]; // 싸우는 동안 주인공, 펫, 동료, 몬스터는 가구에 가려지지 않음
     }).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     let di = 0;
     if (ripple) {
